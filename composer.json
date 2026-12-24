@@ -1,10 +1,10 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "tupski/sewa-apartemen-cms",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Artivo CMS \u2014 Sistem Manajemen Sewa Apartemen untuk PT KAKARAMA Samudera Group",
     "keywords": ["laravel", "framework"],
-    "license": "MIT",
+    "license": "proprietary",
     "require": {
         "php": "^8.3",
         "laravel/framework": "^13.8",
