@@ -19,7 +19,6 @@
 
 # Composer
 /vendor
-composer.lock
 
 # NPM
 /node_modules
@@ -49,6 +48,10 @@ storage/installed.lock
 
 # Local scratch / throwaway files (may contain session tokens, page snapshots)
 /_scratch
+
+# Stray page snapshots / template copies at repo root (may contain session tokens)
+/*.html
+/*.blade.php
 
 # Security scanner config (may contain credentials)
 cyberstrike.json
@@ -83,8 +86,6 @@ IDEA.md
 .roo
 .freebuff
 -p
-IDEA.md
 .phpunit.result.cache
-/docs
 .aider*
 /packages
