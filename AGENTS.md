@@ -89,7 +89,7 @@ Key relationships/fields to know:
 
 ### Notable Absences (do NOT assume these exist)
 - **No `Room` / `Unit` model** — Units were refactored out into property types (see [`2026_08_12_000000_refactor_units_to_property_types.php`](database/migrations/2026_08_12_000000_refactor_units_to_property_types.php)). Dead `Unit`/`UnitFactory` references may linger — ignore them.
-- **No `Availability` table** — there is no server-side availability/conflict-checking system.
+- **No `Availability` table** — conflict checking is done in code, not a table: `BookingService::validateAvailability()` rejects overlapping bookings for the same property + unit type (inside the create transaction, with `lockForUpdate`).
 - **No `Payment` model** — no payment system.
 - **`Place` / `PropertyPlace` DO exist** — they back the implemented Geoapify POI pipeline (`places` + `property_places`). Nearby places may ALSO be entered manually as JSON on `properties.nearby_places`, which remains the fallback on the property page. There is no `NearbyPlace` model and no `NearbyPlacesService` — the service is [`GeoapifyService`](app/Services/GeoapifyService.php).
 - No `Policies/` directory — use `authorize()` in controllers or admin middleware.
@@ -179,7 +179,7 @@ Key relationships/fields to know:
 - **Voucher is applied inside `BookingService::create()`** via `Voucher::calculateDiscount()`; reserve voucher codes with `lockForUpdate`.
 - **Guest status lookup uses `bookings.access_token`** (see [`2026_08_24_000000_add_access_token_to_bookings_table.php`](database/migrations/2026_08_24_000000_add_access_token_to_bookings_table.php)).
 - **Do NOT implement a duplicate pricing calculation.**
-- **Do NOT implement a server-side availability/conflict check** — none currently exists; adding one is a business-rule change that requires an audit and user confirmation first.
+- **A server-side availability/conflict check EXISTS** — `BookingService::validateAvailability()` (property + unit type overlap, `lockForUpdate`, inside the create transaction). Do not remove it or add a second one; changing its rules is a business-rule change that requires an audit and user confirmation first.
 
 ---
 
@@ -308,7 +308,7 @@ This is the behavioral contract for every change:
 Ask before proceeding when any of the following applies:
 
 - **Requirement is ambiguous** — the desired behavior cannot be determined from code, tests, or docs.
-- **Business rule change** — e.g. modifying pricing formulas, booking status flow, voucher semantics, or adding availability/conflict checking (none exists today).
+- **Business rule change** — e.g. modifying pricing formulas, booking status flow, voucher semantics, or changing the availability/conflict checking rules in `BookingService::validateAvailability()`.
 - **Destructive migration** — dropping/rewriting tables or columns, `migrate:fresh` against real data.
 - **Architecture conflict** — the change contradicts an established pattern (Controller-Service, canonical services, admin conventions).
 - **Provider / infrastructure change** — new external service (e.g. Geoapify), queue driver, cache driver, mailer, or storage disk.
