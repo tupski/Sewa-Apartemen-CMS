@@ -494,18 +494,22 @@ class SettingsController extends Controller
             if ($group === 'general') {
                 foreach (['site_logo', 'site_favicon'] as $field) {
                     if ($request->hasFile($field) && $request->file($field)->isValid()) {
-                        // Delete the old file if it exists
-                        $existing = $this->settingsService->get($field);
-                        if ($existing && Storage::disk('public')->exists($existing)) {
-                            Storage::disk('public')->delete($existing);
-                        }
                         $slugField = str_replace('site_', '', $field);
+                        // Upload FIRST: if the new file is rejected (e.g. an
+                        // SVG that fails sanitization) the old logo/favicon
+                        // must stay in place instead of being deleted while
+                        // the setting still points at it.
                         $result = upload_file($request->file($field), [
                             'base_folder' => 'Settings',
                             'sub_folders' => [$slugField],
                             'name_prefix' => 'Settings',
                             'name_category' => $slugField,
                         ]);
+                        $existing = $this->settingsService->get($field);
+                        if ($existing && $existing !== $result['path']
+                            && Storage::disk('public')->exists($existing)) {
+                            Storage::disk('public')->delete($existing);
+                        }
                         $data[$field] = $result['path'];
                     } elseif ($request->boolean('remove_'.$field)) {
                         // User requested removal of the stored image.
