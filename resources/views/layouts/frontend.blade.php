@@ -67,9 +67,7 @@
     @endphp
 
     @if($siteFavicon)
-        <link rel="icon" type="image/x-icon" href="{{ asset('storage/' . $siteFavicon) }}">
-    @else
-        <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
+        <link rel="icon" href="{{ asset('storage/' . $siteFavicon) }}">
     @endif
 
     @if (isset($seo))

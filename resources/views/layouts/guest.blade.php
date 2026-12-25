@@ -16,9 +16,7 @@
         <title>{{ $guestSiteName }}</title>
 
         @if($guestSiteFavicon)
-            <link rel="icon" type="image/x-icon" href="{{ asset('storage/' . $guestSiteFavicon) }}">
-        @else
-            <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
+            <link rel="icon" href="{{ asset('storage/' . $guestSiteFavicon) }}">
         @endif
 
         <!-- Fonts -->

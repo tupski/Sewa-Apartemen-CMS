@@ -16,9 +16,7 @@
     @endphp
 
     @if($adminSiteFavicon)
-        <link rel="icon" type="image/x-icon" href="{{ asset('storage/' . $adminSiteFavicon) }}">
-    @else
-        <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
+        <link rel="icon" href="{{ asset('storage/' . $adminSiteFavicon) }}">
     @endif
 
     <!-- Apply dark mode before first paint (no flash) -->
