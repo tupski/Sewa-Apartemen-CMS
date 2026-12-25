@@ -19,10 +19,11 @@
     [$walkSeconds, $walkMetres] = \App\Services\GeoapifyService::MODE_BUDGETS['walk'];
     [$driveSeconds, $driveMetres] = \App\Services\GeoapifyService::MODE_BUDGETS['drive'];
     [$motoSeconds, $motoMetres] = \App\Services\GeoapifyService::MODE_BUDGETS['motorcycle'];
-    // SEC-003: the browser map key falls back to the server Places key. When they
-    // are identical the Places key is shipped to every browser that loads a
+    // SEC-003: mapKey() never falls back to the server Places key. The only way
+    // the two can still be identical is the operator pasting the same value into
+    // both fields — then the Places key is shipped to every browser that loads a
     // property page, so surface that to the operator.
-    $sharesMapKey = $hasApiKey && $geoapifyMapKey === $geoapifyKey;
+    $sharesMapKey = $hasApiKey && $geoapifyMapKey !== null && $geoapifyMapKey === $geoapifyKey;
 @endphp
 
 {{-- ── Geoapify POI ──────────────────────────────────────────────────────── --}}
@@ -118,7 +119,7 @@
     {{-- SEC-003: browser map key is the same as the server Places key --}}
     @if($sharesMapKey)
         <div class="mt-3 rounded-md bg-yellow-50 border border-yellow-200 px-4 py-3 text-sm text-yellow-800">
-            GEOAPIFY_MAP_KEY belum diatur, sehingga kunci Places API di server ikut dikirim ke browser pengunjung pada halaman properti. Setel Map Key terpisah yang dibatasi per domain/referrer di Settings → Integrations agar kunci Places API tidak terekspos.
+            Map Key Geoapify sama persis dengan kunci Places API server, sehingga kunci server ikut terkirim ke browser pengunjung pada halaman properti. Buat Map Key terpisah yang dibatasi per domain/referrer di dashboard Geoapify, lalu setel di Settings → Integrations.
         </div>
     @endif
 

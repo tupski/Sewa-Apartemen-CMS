@@ -37,7 +37,10 @@ return [
 
     'geoapify' => [
         'key' => env('GEOAPIFY_API_KEY', ''),
-        'map_key' => env('GEOAPIFY_MAP_KEY', env('GEOAPIFY_API_KEY', '')),
+        // SEC-003: NO fallback to GEOAPIFY_API_KEY — the map key is rendered
+        // into the browser, so it must be a separate, referrer-restricted key.
+        // Blank = Geoapify tiles disabled, map falls back to OSM standard tiles.
+        'map_key' => env('GEOAPIFY_MAP_KEY', ''),
         'radius' => env('GEOAPIFY_RADIUS', 2000),
         'max_results' => env('GEOAPIFY_MAX_RESULTS', 20),
     ],

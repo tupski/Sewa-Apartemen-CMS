@@ -193,16 +193,20 @@ class GeoapifyService
     /**
      * Resolve the browser-facing map-tile key.
      *
-     * Precedence: the `geoapify_map_key` setting, then GEOAPIFY_MAP_KEY, then the
-     * server Places key. This value IS exposed to the browser in the map payload —
-     * operators should set a separate, referrer-restricted key.
+     * Precedence: the `geoapify_map_key` setting, then GEOAPIFY_MAP_KEY.
+     * This value IS exposed to the browser in the map payload, so it must be a
+     * separate, referrer-restricted key.
+     *
+     * SEC-003: there is deliberately NO fallback to the server Places key
+     * (apiKey()). When no map key is configured this returns null and callers
+     * fall back to keyless OSM standard tiles — the server key is never sent
+     * to a browser.
      */
     public static function mapKey(): ?string
     {
         return self::firstFilled([
             self::setting('geoapify_map_key'),
             config('services.geoapify.map_key'),
-            self::apiKey(),
         ]);
     }
 
