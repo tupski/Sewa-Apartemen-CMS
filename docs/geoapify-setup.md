@@ -9,7 +9,7 @@ Operator guide for the Geoapify persistent-POI pipeline. Architecture and diverg
 | Field | Required | Purpose |
 |---|---|---|
 | **Geoapify API Key** | Yes | Server-side key used for the Places search and the Route Matrix walking-time calculation. Never rendered in HTML, JS, or API responses. |
-| **Geoapify Map Key** | No | Browser-facing key for the raster map tiles on the property page. **Visible to visitors** — use a separate key restricted by HTTP referrer. Falls back to the API key when blank. |
+| **Geoapify Map Key** | No | Browser-facing key for the raster map tiles on the property page. **Visible to visitors** — use a separate key restricted by HTTP referrer. When blank, Geoapify tiles are disabled and the map uses keyless OSM standard tiles; the server API key is never sent to the browser (SEC-003). |
 
 The form is a password field that is always submitted empty: the stored value is never displayed again, and **submitting the field blank keeps the existing key** (clearing it requires entering a new value, or editing the `settings` row directly).
 
@@ -20,14 +20,14 @@ Settings take precedence; the env values are only used when no setting is stored
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `GEOAPIFY_API_KEY` | fallback | *(blank)* | Server-side Places + Route Matrix key. |
-| `GEOAPIFY_MAP_KEY` | No | falls back to `GEOAPIFY_API_KEY` | Map raster tile key. **Exposed to the browser.** |
+| `GEOAPIFY_MAP_KEY` | No | *(blank — OSM tiles)* | Map raster tile key. **Exposed to the browser.** No fallback to the server key. |
 | `GEOAPIFY_RADIUS` | No | `2000` | Candidate search radius in metres. |
 | `GEOAPIFY_MAX_RESULTS` | No | `20` | Per-group cap on candidate POIs. |
 
 **On the map key being public:** the tile key is rendered into the page's `#map-data` JSON payload and is therefore visible in page source — that is unavoidable for browser-side tiles. Mitigate it, don't hide it:
 
 - Restrict the map key by **HTTP referrer** in the Geoapify dashboard so only your domain can use it.
-- Use a **separate key** for the Map Key from the server-side API Key. If the Map Key is blank it falls back to the API key, which publishes your Places key — acceptable for a quick test, not for production. The admin property screen warns when the two are identical.
+- Use a **separate key** for the Map Key from the server-side API Key. If the Map Key is blank the map falls back to keyless OSM standard tiles — the server key is never published (SEC-003). The admin property screen still warns if you paste the same value into both fields.
 
 ## Getting a key
 

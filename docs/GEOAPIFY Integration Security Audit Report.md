@@ -16,7 +16,7 @@ The Geoapify integration is **well-scoped and comparatively low-risk**. Its arch
 - The only two routes that can trigger a Geoapify request are **admin-only** (`auth` + `verified` + `admin` middleware), so unauthenticated and non-admin users cannot reach the Places API at all.
 - The Places API call is confined to a single queued job with fixed, **server-defined parameters** (category allowlist, configured radius/limit). No attacker-controlled string reaches the Geoapify URL query in a way that could change the endpoint, hostname, or protocol.
 - The public property page performs **zero outbound HTTP** — POIs are read from the database — and this is pinned by a feature test.
-- The browser map key is delivered via a server-rendered JSON block with HTML-entity hex escaping; marker content is escaped before HTML interpolation in [`resources/js/app.js`](resources/js/app.js:42).
+- The browser map key is delivered via a server-rendered JSON block with HTML-entity hex escaping; marker content is escaped before HTML interpolation in [`resources/js/app.js`](../resources/js/app.js:42).
 
 The main risks are **operational / abuse-related rather than code-level**:
 
@@ -61,7 +61,7 @@ The most recent commit bundles the **Geoapify nearby-places discovery feature** 
 
 ### Security regressions introduced
 - **No** new exposed secret: the key stays server-side (see [API Key Security](#geoapify-api-key-security)).
-- **No** new auth bypass: both new admin routes sit inside the `['auth','verified','admin']` group ([`routes/web.php`](routes/web.php:79)).
+- **No** new auth bypass: both new admin routes sit inside the `['auth','verified','admin']` group ([`routes/web.php`](../routes/web.php:79)).
 - **Regression risk (Low/Medium):** none of the new Geoapify-persisted strings are run through `SafeHtmlService` before output; they rely on Blade auto-escaping. Today the render paths escape correctly, but the pattern invites future `{!! !!}` mistakes.
 - **Regression risk (Operational):** the job's `tries=3` + `backoff` only matter with a real queue worker; with `QUEUE_CONNECTION=sync` a transient Geoapify outage throws **inline inside the admin request**, and a 5xx → `RequestException` is thrown with a body summary that includes the request URL — surfaced to the admin session if `APP_DEBUG=true`.
 
@@ -120,7 +120,7 @@ resources/js/app.js → initPropertyMap()
 ```
 
 **Attacker-controlled data entry points:**
-- Property `latitude` / `longitude` (admin form; validated `numeric between:-90,90` / `-180,180` in [`app/Http/Requests/PropertyRequest.php`](app/Http/Requests/PropertyRequest.php:66)) → becomes the circle **center**.
+- Property `latitude` / `longitude` (admin form; validated `numeric between:-90,90` / `-180,180` in [`app/Http/Requests/PropertyRequest.php`](../app/Http/Requests/PropertyRequest.php:66)) → becomes the circle **center**.
 - Admin "Resync POI" click (authenticated + CSRF).
 - (Indirect) `places` / `property_places` rows already in the DB — but those can only be written by the job from Geoapify responses, or by an admin.
 
@@ -134,7 +134,7 @@ resources/js/app.js → initPropertyMap()
 ## Attack Surface
 
 ### API Key Exposure
-- `GEOAPIFY_API_KEY` and `GEOAPIFY_MAP_KEY` are read via `env()` in [`config/services.php`](config/services.php:38) and never leave `config()` except:
+- `GEOAPIFY_API_KEY` and `GEOAPIFY_MAP_KEY` are read via `env()` in [`config/services.php`](../config/services.php:38) and never leave `config()` except:
   - **Server-side** into the Places API query param (job only).
   - **Browser-side** as `GEOAPIFY_MAP_KEY` (or falling back to `GEOAPIFY_API_KEY`) injected into the `#map-data` JSON for Leaflet tiles.
 - No `.env` value is committed: `.env` is gitignored; `.env.example` contains no Geoapify secret. No API key appears in any tracked source file examined.
@@ -154,7 +154,7 @@ resources/js/app.js → initPropertyMap()
 
 ### Input Injection
 - **SQLi:** All Geoapify-persisted data goes through Eloquent `updateOrCreate`/`updateOrCreate` with bound parameters. Manual `nearby_places` JSON passes through the validated `PropertyRequest` (allowlisted category, numeric distance). No raw SQL concatenation found. **Not vulnerable.**
-- **XSS:** Admin table and public property page escape via Blade `{{ }}`. JS map popups escape via `escapeHtml()` ([`resources/js/app.js`](resources/js/app.js:42)). The `#map-data` JSON block uses `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT`, so a malicious `name` cannot break out of the `<script type="application/json">` block. **Not vulnerable on current render paths.**
+- **XSS:** Admin table and public property page escape via Blade `{{ }}`. JS map popups escape via `escapeHtml()` ([`resources/js/app.js`](../resources/js/app.js:42)). The `#map-data` JSON block uses `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT`, so a malicious `name` cannot break out of the `<script type="application/json">` block. **Not vulnerable on current render paths.**
 - **HTML injection:** same as XSS — escaped on render.
 - **URL injection:** `website` is stored but is **not rendered as a link** anywhere in the audit (no `<a href="...website">` found). Not currently exploitable; should be `url:`-validated and link-rendered only through an allowlist if ever used.
 - **Header injection:** HTTP client does not allow header injection via query params; no header is built from user data. **Not vulnerable.**
@@ -178,7 +178,7 @@ resources/js/app.js → initPropertyMap()
 ### SEC-001 — No rate limiting / cooldown on the admin Geoapify resync endpoint
 **Severity:** Medium
 **Confidence:** High
-**File:** [`routes/web.php`](routes/web.php:125), [`app/Http/Controllers/PropertyController.php`](app/Http/Controllers/PropertyController.php:816)
+**File:** [`routes/web.php`](../routes/web.php:125), [`app/Http/Controllers/PropertyController.php`](../app/Http/Controllers/PropertyController.php:816)
 **Location:** `resyncNearbyPlaces()` — route has no `throttle`; every call performs `Cache::forget()` + dispatch.
 
 **Description:** The resync route carries no `throttle` middleware and no cooldown, and each call deliberately invalidates the 24h cache first, so the cache provides no protection. Every resync = one (or, with retries, several) paid Geoapify Places API calls.
@@ -187,7 +187,7 @@ resources/js/app.js → initPropertyMap()
 
 **Impact:** Direct Geoapify quota/credit exhaustion and associated financial cost; degraded admin responsiveness under `sync` queue (each request blocks on the upstream call); possible upstream rate-limit bans.
 
-**Evidence:** [`PropertyController::resyncNearbyPlaces()`](app/Http/Controllers/PropertyController.php:816) calls `Cache::forget("geoapify_places_{$property->id}")` then `FetchNearbyPlacesJob::dispatch($property)` unconditionally; the route at [`routes/web.php`](routes/web.php:125) carries no `throttle`.
+**Evidence:** [`PropertyController::resyncNearbyPlaces()`](../app/Http/Controllers/PropertyController.php:816) calls `Cache::forget("geoapify_places_{$property->id}")` then `FetchNearbyPlacesJob::dispatch($property)` unconditionally; the route at [`routes/web.php`](../routes/web.php:125) carries no `throttle`.
 
 **Recommended Fix:** Add a throttle to the route, e.g. `->middleware('throttle:5,10')` (5 resyncs per 10 minutes per admin), or implement a per-property cooldown (refuse a resync if `property_places.updated_at` is newer than e.g. 5 minutes). Consider a server-side cooldown regardless of throttling, since the throttle key is IP-based and shared admins may collide.
 
@@ -198,7 +198,7 @@ resources/js/app.js → initPropertyMap()
 ### SEC-002 — Cache bypass and concurrent duplicate upstream calls (weak idempotency)
 **Severity:** Medium
 **Confidence:** High
-**File:** [`app/Jobs/FetchNearbyPlacesJob.php`](app/Jobs/FetchNearbyPlacesJob.php:65)
+**File:** [`app/Jobs/FetchNearbyPlacesJob.php`](../app/Jobs/FetchNearbyPlacesJob.php:65)
 **Location:** `handle()` — cache read/`Cache::forget()` in controller + no lock.
 
 **Description:** The controller always calls `Cache::forget("geoapify_places_{id}")` before dispatching, so a re-sync always ignores the 24h cache. Inside the job, the cache is read **after** the API call (in the flow above, the cache is populated post-fetch), and there is no atomic lock or `Cache::lock()` around the fetch/upsert. Two concurrent resyncs for the same property can both miss the cache and both call the API, and both can write the same `places`/`property_places` rows (mitigated only by the unique `(property_id, place_id)` composite).
@@ -207,7 +207,7 @@ resources/js/app.js → initPropertyMap()
 
 **Impact:** Quota amplification (up to N concurrent calls instead of 1), and wasted work; no data corruption due to the unique composite key, but churn on `places` rows.
 
-**Evidence:** [`PropertyController::resyncNearbyPlaces()`](app/Http/Controllers/PropertyController.php:829) `Cache::forget()` + dispatch; job uses plain `Cache::get`/`Cache::put` with no lock.
+**Evidence:** [`PropertyController::resyncNearbyPlaces()`](../app/Http/Controllers/PropertyController.php:829) `Cache::forget()` + dispatch; job uses plain `Cache::get`/`Cache::put` with no lock.
 
 **Recommended Fix:** Use an atomic lock, e.g. `Cache::lock("geoapify_sync_{$id}", 120)->get()` around the fetch+persist (with `finally` release), or a `Cache::add()`-style "in-flight" marker so a second concurrent job early-returns.
 
@@ -218,7 +218,7 @@ resources/js/app.js → initPropertyMap()
 ### SEC-003 — Places API key can be exposed to the browser when `GEOAPIFY_MAP_KEY` is unset
 **Severity:** Medium
 **Confidence:** High (config behavior), Medium (likelihood depends on deployment)
-**File:** [`config/services.php`](config/services.php:40), [`resources/views/properties/show.blade.php`](resources/views/properties/show.blade.php:354), [`resources/js/app.js`](resources/js/app.js:1533)
+**File:** [`config/services.php`](../config/services.php:40), [`resources/views/properties/show.blade.php`](../resources/views/properties/show.blade.php:354), [`resources/js/app.js`](../resources/js/app.js:1533)
 **Location:** `geoapify.map_key` config; `mapData` JSON block; `initPropertyMap()` tile layer.
 
 **Description:** `map_key` falls back to `env('GEOAPIFY_API_KEY', '')`, and the map key is deliberately injected into the browser (`#map-data` → Leaflet tile URL `?apiKey=`). If an operator sets only `GEOAPIFY_API_KEY`, the **Places API key is shipped to every visitor of a property page**. Geoapify keys are often domain-restricted, but an API key intended for server-side Places API use is a broader-privilege secret than a tiles-only key.
@@ -227,7 +227,7 @@ resources/js/app.js → initPropertyMap()
 
 **Impact:** API-credit/quota abuse with the app's own billing account; potential data-access if the same key grants broader endpoints.
 
-**Evidence:** [`config/services.php`](config/services.php:40) `'map_key' => env('GEOAPIFY_MAP_KEY', env('GEOAPIFY_API_KEY', ''))`; [`resources/js/app.js`](resources/js/app.js:1533) builds the tile URL with `apiKey=` + `encodeURIComponent(mapKey)`.
+**Evidence:** [`config/services.php`](../config/services.php:40) `'map_key' => env('GEOAPIFY_MAP_KEY', env('GEOAPIFY_API_KEY', ''))`; [`resources/js/app.js`](../resources/js/app.js:1533) builds the tile URL with `apiKey=` + `encodeURIComponent(mapKey)`.
 
 **Recommended Fix:** In production, always set a distinct, domain-restricted `GEOAPIFY_MAP_KEY` (Geoapify allows per-key referrer/domain restrictions). Optionally log a warning when `map_key === key` so operators notice. Consider an env validation helper that surfaces "browser key is not restricted" in the admin.
 
@@ -238,16 +238,16 @@ resources/js/app.js → initPropertyMap()
 ### SEC-004 — `APP_DEBUG=true` can leak request/exception internals on Geoapify failure
 **Severity:** Medium (pre-existing, repo-wide; relevant here because of the new outbound call)
 **Confidence:** High
-**File:** [`.env`](.env:4), [`config/app.php`](config/app.php:42), [`app/Services/GeoapifyService.php`](app/Services/GeoapifyService.php:136)
+**File:** [`.env`](../.env:4), [`config/app.php`](../config/app.php:42), [`app/Services/GeoapifyService.php`](../app/Services/GeoapifyService.php:136)
 **Location:** `APP_DEBUG` flag; `GeoapifyService::fetchNearbyPlaces()` exception paths.
 
 **Description:** `.env` sets `APP_DEBUG=true`. With `QUEUE_CONNECTION=sync`, the job runs inline, so any thrown `RuntimeException` (401/403, non-2xx) or a Laravel `RequestException` (5xx, connection error) propagates to the HTTP layer and, in debug mode, renders an Ignition/Whoops page containing the full stack trace and the exception message — which for a `RequestException` includes the request URL (including the `apiKey` query param) and a body summary.
 
 **Attack Scenario:** Geoapify is down or returns an error; an admin clicks resync; the resulting debug page (or the logged exception in `storage/logs/laravel.log`, log level `debug`) contains the Geoapify request URL with the API key. A local/proxied visitor with a debug page reachable could harvest the key.
 
-**Impact:** Credential exposure via error page and logs; this is the same class of issue documented in the repo's own security audit (`APP_DEBUG=true` is a known SEC-critical item in [`docs/security-audit-2026-08-27.md`](docs/security-audit-2026-08-27.md)).
+**Impact:** Credential exposure via error page and logs; this is the same class of issue documented in the repo's own security audit (`APP_DEBUG=true` is a known SEC-critical item in [`docs/security-audit-2026-08-27.md`](security-audit-2026-08-27.md)).
 
-**Evidence:** [`.env`](.env:4) `APP_DEBUG=true`; [`config/logging.php`](config/logging.php:64) `LOG_LEVEL=debug`; `GeoapifyService` throws on 401/403/non-2xx; Laravel's `RequestException::prepareMessage` appends the request URL + body summary.
+**Evidence:** [`.env`](../.env:4) `APP_DEBUG=true`; [`config/logging.php`](../config/logging.php:64) `LOG_LEVEL=debug`; `GeoapifyService` throws on 401/403/non-2xx; Laravel's `RequestException::prepareMessage` appends the request URL + body summary.
 
 **Recommended Fix:** Set `APP_DEBUG=false` in production (repo-recognized remediation). Additionally, harden the service to never include the URL/key in exceptions: wrap the HTTP call and throw only generic messages, and set a reasonable `LOG_LEVEL` (e.g. `warning`) in production.
 
@@ -258,7 +258,7 @@ resources/js/app.js → initPropertyMap()
 ### SEC-005 — Retry/backoff not effective under `sync` queue; risk of retry storms when a worker is enabled
 **Severity:** Low
 **Confidence:** High
-**File:** [`app/Jobs/FetchNearbyPlacesJob.php`](app/Jobs/FetchNearbyPlacesJob.php:39), [`.env`](.env:50)
+**File:** [`app/Jobs/FetchNearbyPlacesJob.php`](../app/Jobs/FetchNearbyPlacesJob.php:39), [`.env`](../.env:50)
 **Location:** `$tries=3`, `$backoff=[30,120,300]`; `QUEUE_CONNECTION=sync`.
 
 **Description:** The job defines `tries=3` and backoff, but the current queue driver is `sync`, so a failure throws immediately (no retry, no backoff) and fails the whole admin request. Conversely, if an operator enables a real driver (`database`) and runs `queue:work`, each failed job retries up to 3 times (4 upstream attempts per dispatch, total 5 with the initial attempt's own HTTP-level retry at default `tries=1`... in practice 1 attempt + 3 job re-runs). A burst of resync dispatches during an outage multiplies upstream calls.
@@ -267,7 +267,7 @@ resources/js/app.js → initPropertyMap()
 
 **Impact:** Amplified paid API calls during outages; admin request blocking under `sync`.
 
-**Evidence:** [`.env`](.env:50) `QUEUE_CONNECTION=sync`; job `tries`/`backoff` declarations; service `throw`s on failure (no catch-and-return).
+**Evidence:** [`.env`](../.env:50) `QUEUE_CONNECTION=sync`; job `tries`/`backoff` declarations; service `throw`s on failure (no catch-and-return).
 
 **Recommended Fix:** Decide deliberately on the queue driver (per repo convention, confirm before relying on background processing). Under `sync`, wrap `handle()` so failures degrade gracefully (log + return) instead of failing the admin request. With a real driver, keep `tries` modest and add `retryUntil`/`failOnTimeout`; consider `->unique()` (requires a cache driver with locks) to prevent duplicate concurrent jobs for the same property.
 
@@ -278,7 +278,7 @@ resources/js/app.js → initPropertyMap()
 ### SEC-006 — Admin `nearby-places` GET lacks per-property authorization (informational)
 **Severity:** Low / Informational
 **Confidence:** High
-**File:** [`app/Http/Controllers/PropertyController.php`](app/Http/Controllers/PropertyController.php:799), [`routes/web.php`](routes/web.php:124)
+**File:** [`app/Http/Controllers/PropertyController.php`](../app/Http/Controllers/PropertyController.php:799), [`routes/web.php`](../routes/web.php:124)
 **Location:** `nearbyPlaces()`, `resyncNearbyPlaces()` — role middleware only.
 
 **Description:** Any authenticated admin can read or resync any property's POIs; there is no ownership/ACL scoping. This matches the rest of this CMS (no `Policies/` directory), so it is not a regression, but it means a low-privileged admin role (the `admin` role is accepted by `EnsureUserIsAdmin` alongside `super-admin`) can trigger paid API calls.
@@ -287,7 +287,7 @@ resources/js/app.js → initPropertyMap()
 
 **Impact:** Quota abuse and unintended POI data changes; low integrity/confidentiality impact.
 
-**Evidence:** [`EnsureUserIsAdmin`](app/Http/Middleware/EnsureUserIsAdmin.php:18) only checks `isAdmin()`; no ownership scoping on property queries.
+**Evidence:** [`EnsureUserIsAdmin`](../app/Http/Middleware/EnsureUserIsAdmin.php:18) only checks `isAdmin()`; no ownership scoping on property queries.
 
 **Recommended Fix:** If the `admin` role is ever granted to non-super users, add role-based scoping (e.g. only `super-admin` may resync) or a per-property permission check. For a single-admin CMS this can be accepted as-is.
 
@@ -298,7 +298,7 @@ resources/js/app.js → initPropertyMap()
 ### SEC-007 — Geoapify response content is not sanitized via SafeHtmlService (defense-in-depth)
 **Severity:** Low
 **Confidence:** High
-**File:** [`app/Jobs/FetchNearbyPlacesJob.php`](app/Jobs/FetchNearbyPlacesJob.php:65), [`resources/views/properties/show.blade.php`](resources/views/properties/show.blade.php:354)
+**File:** [`app/Jobs/FetchNearbyPlacesJob.php`](../app/Jobs/FetchNearbyPlacesJob.php:65), [`resources/views/properties/show.blade.php`](../resources/views/properties/show.blade.php:354)
 **Location:** Persisted `name`/`address`/`website`; all output paths.
 
 **Description:** Geoapify-supplied strings are persisted and later rendered. All current render paths escape correctly (Blade `{{ }}`, JS `escapeHtml`, JSON hex flags), so there is no exploitable XSS today. However, the data is treated as trusted-ish at the persistence layer (no `SafeHtmlService`/allowlist sanitization on write), so a single future `{!! !!}` or a new popup that skips `escapeHtml` would turn a compromised Geoapify response into stored XSS.
@@ -318,7 +318,7 @@ resources/js/app.js → initPropertyMap()
 ### SEC-008 — Unauthenticated public page renders arbitrary persisted POI fields (informational)
 **Severity:** Informational
 **Confidence:** High
-**File:** [`resources/views/properties/show.blade.php`](resources/views/properties/show.blade.php:41)
+**File:** [`resources/views/properties/show.blade.php`](../resources/views/properties/show.blade.php:41)
 **Location:** `$nearbyGroups` / marker rendering.
 
 **Description:** The public property page (no auth) renders `places.name`/`address`/`category` and the map markers. This is intentional (read-only display). No rate limit exists on this page, so it can be scraped heavily, but it issues **zero outbound requests**, so scraping costs the app nothing upstream. No authorization concern beyond the fact that any published property's POI data is public.
@@ -377,9 +377,9 @@ resources/js/app.js → initPropertyMap()
 
 | Field | Source | Validation | Verdict |
 |---|---|---|---|
-| `latitude` / `longitude` | Admin form | `numeric`, `between:-90,90` / `-180,180` ([`PropertyRequest`](app/Http/Requests/PropertyRequest.php:66)) | **Validated.** |
+| `latitude` / `longitude` | Admin form | `numeric`, `between:-90,90` / `-180,180` ([`PropertyRequest`](../app/Http/Requests/PropertyRequest.php:66)) | **Validated.** |
 | Radius | Config only | `(int) config(...)` | **Not user-controllable.** |
-| `nearby_places` JSON (manual) | Admin form | `array`, `name` string max:255, `category` allowlisted, `distance_km` numeric 0–999 ([`PropertyRequest`](app/Http/Requests/PropertyRequest.php:86)) | **Validated.** |
+| `nearby_places` JSON (manual) | Admin form | `array`, `name` string max:255, `category` allowlisted, `distance_km` numeric 0–999 ([`PropertyRequest`](../app/Http/Requests/PropertyRequest.php:86)) | **Validated.** |
 | `place_id`/`name`/`category`/`address`/`website`/`phone` | Geoapify response | Cast to string; category mapped to `NEARBY_CATEGORIES` allowlist; others length-limited by DB column | **Validated for structure/type, not sanitized for HTML** (see SEC-007). |
 | Resync route params | Route | `{property}` model-bound; admin-only | **Scoped.** |
 
@@ -404,7 +404,7 @@ No SQLi, no command injection, no header injection found on any of these paths.
 - **Public property page** is unauthenticated by design and performs zero outbound HTTP; it only *reads* persisted POIs.
 - **CSRF:** both admin routes are POST/POST + GET within the web group → CSRF token enforced by the web middleware group on POST.
 - **No per-property ACL** (consistent with the whole CMS; no `Policies/`). Informational (SEC-006).
-- **No auth bypass found.** Guests/non-admins are rejected with redirect-to-login / 403, and this is covered by `test_resync_route_is_protected_from_guests_and_non_admins` in [`tests/Feature/GeoapifyNearbyPlacesTest.php`](tests/Feature/GeoapifyNearbyPlacesTest.php:597).
+- **No auth bypass found.** Guests/non-admins are rejected with redirect-to-login / 403, and this is covered by `test_resync_route_is_protected_from_guests_and_non_admins` in [`tests/Feature/GeoapifyNearbyPlacesTest.php`](../tests/Feature/GeoapifyNearbyPlacesTest.php:597).
 
 ---
 
@@ -420,7 +420,7 @@ CLI tooling was not available in this environment. Completed static equivalents 
 | Dependency audit | `composer audit` / `npm audit` | ❌ Not runnable | *Unverified* — run both locally |
 | Git diff / status | `git status`, `git diff`, `git diff --cached` | ❌ Not runnable | Reconstructed from `.git` metadata (see Uncommitted Changes Review) |
 | PHPUnit security-pinning tests | Source review | ✅ Done | `GeoapifyNearbyPlacesTest` pins: no public outbound HTTP, admin-only resync, cache single-call, missing-key/coords early returns |
-| Leaflet SRI | Source review | ✅ Done | Stylesheet + script pinned with `integrity` + `crossorigin` ([`frontend.blade.php`](resources/views/layouts/frontend.blade.php:103)) |
+| Leaflet SRI | Source review | ✅ Done | Stylesheet + script pinned with `integrity` + `crossorigin` ([`frontend.blade.php`](../resources/views/layouts/frontend.blade.php:103)) |
 
 **Recommended local follow-up (non-destructive):**
 ```bash

@@ -58,9 +58,9 @@ Middleware [`SecurityHeaders`](../app/Http/Middleware/SecurityHeaders.php) (X-Fr
 
 | Risiko | Status | Rekomendasi |
 |--------|--------|-------------|
-| **SVG upload diizinkan** | ⚠️ Stored-XSS risk | Sanitasi atau batasi ke role tepercaya; jangan perluas penerimaan SVG tanpa mitigasi |
+| **SVG upload diizinkan** | ✅ Disanitasi saat upload (`SvgSanitizer` via `upload_file()`): script/event handler/`javascript:`/foreignObject/referensi eksternal dibuang, SVG tidak valid ditolak | Jangan perluas penerimaan SVG ke jalur yang tidak melewati `upload_file()` |
 | **`APP_DEBUG=true` di produksi** | ⚠️ Temuan audit (SEC-critical) | Set `APP_DEBUG=false` di produksi. Jangan membuat lebih buruk (jangan log stack trace/payload) |
-| **`GEOAPIFY_MAP_KEY` = `GEOAPIFY_API_KEY`** | ⚠️ Kunci Places terkirim ke browser | Gunakan kunci browser terpisah (lihat [`docs/NEARBY-PLACES.md`](NEARBY-PLACES.md)) |
+| **Map Key Geoapify = kunci Places server** | ✅ Fallback dihapus (SEC-003); admin diperingatkan bila nilai yang diisi sama | Gunakan kunci browser terpisah yang dibatasi domain (lihat [`docs/NEARBY-PLACES.md`](NEARBY-PLACES.md)) |
 | **`cyberstrike.json` di working tree** | ✅ Di-[`.gitignore`](../.gitignore) | Pastikan tidak ter-commit dengan sekret; jangan tambahkan sekret ke file tracked |
 | **Queue `sync`** | ℹ️ Bukan risiko keamanan | Job Geoapify berjalan inline saat request admin; pertimbangkan driver nyata |
 
@@ -68,7 +68,7 @@ Middleware [`SecurityHeaders`](../app/Http/Middleware/SecurityHeaders.php) (X-Fr
 
 - [`docs/security-audit-2026-08-27.md`](security-audit-2026-08-27.md) — audit keamanan (grounding: [`AGENTS.md §15`](../AGENTS.md))
 - [`docs/security-audit-report.md`](security-audit-report.md) — laporan audit (dokumen lama)
-- `GEOAPIFY Integration Security Audit Report.md` (root) — audit spesifik Geoapify
+- [`GEOAPIFY Integration Security Audit Report.md`](GEOAPIFY%20Integration%20Security%20Audit%20Report.md) — audit spesifik Geoapify
 - [`docs/_agent-audit/AUDIT-FINDINGS.md`](_agent-audit/AUDIT-FINDINGS.md) — temuan audit (read-only source of truth)
 - [`docs/bug-audit-report.md`](bug-audit-report.md) — laporan audit bug
 

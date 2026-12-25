@@ -10,6 +10,7 @@ use App\Models\PropertyPlace;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\GeoapifyService;
+use App\Services\MapSettingsService;
 use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -1406,8 +1407,56 @@ class GeoapifyNearbyPlacesTest extends TestCase
     }
 
     /**
-     * SEC-003 — the admin property edit page warns when the browser map key is the
-     * server Places key.
+     * SEC-003 — mapKey() must NEVER fall back to the server Places key: the map
+     * key is rendered into the browser, so a blank map key means "no Geoapify
+     * tiles" (keyless OSM fallback), not "publish the server key".
+     */
+    public function test_map_key_never_falls_back_to_the_server_places_key(): void
+    {
+        config()->set('services.geoapify.key', 'server-only-key');
+        config()->set('services.geoapify.map_key', '');
+        SettingsService::clearCache();
+
+        $this->assertNull(GeoapifyService::mapKey());
+        $this->assertNull(MapSettingsService::styleUrl('osm-bright'));
+        $this->assertSame(
+            'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+            MapSettingsService::styleUrl('osm-standard')
+        );
+
+        // Same guarantee when the server key comes from Settings instead of .env.
+        SettingsService::set('geoapify_api_key', 'stored-server-key', 'integrations');
+        SettingsService::clearCache();
+
+        $this->assertSame('stored-server-key', GeoapifyService::apiKey());
+        $this->assertNull(GeoapifyService::mapKey());
+    }
+
+    /**
+     * SEC-003 — with only a server key configured, the public property page must
+     * not contain that key anywhere (the map degrades to OSM tiles instead).
+     */
+    public function test_public_property_page_without_map_key_never_contains_the_server_key(): void
+    {
+        config()->set('services.geoapify.key', 'payload-secret-key');
+        config()->set('services.geoapify.map_key', '');
+        SettingsService::clearCache();
+
+        Http::preventStrayRequests();
+        Http::fake();
+
+        $property = $this->propertyWithCoords();
+        $this->seedPlace($property, ['name' => 'Payload Hospital']);
+
+        $response = $this->get(route('properties.public.show', $property->slug));
+
+        $response->assertStatus(200);
+        $this->assertStringNotContainsString('payload-secret-key', $response->getContent());
+    }
+
+    /**
+     * SEC-003 — the admin property edit page warns when the operator pasted the
+     * same value into both key fields (the only remaining way they can match).
      */
     public function test_property_edit_page_warns_when_the_map_key_equals_the_places_key(): void
     {
@@ -1420,7 +1469,7 @@ class GeoapifyNearbyPlacesTest extends TestCase
 
         $this->get(route('admin.properties.edit', $property))
             ->assertStatus(200)
-            ->assertSee('GEOAPIFY_MAP_KEY belum diatur', false);
+            ->assertSee('Map Key Geoapify sama persis', false);
     }
 
     public function test_property_edit_page_has_no_shared_key_warning_when_keys_differ(): void
@@ -1434,6 +1483,21 @@ class GeoapifyNearbyPlacesTest extends TestCase
 
         $this->get(route('admin.properties.edit', $property))
             ->assertStatus(200)
-            ->assertDontSee('GEOAPIFY_MAP_KEY belum diatur', false);
+            ->assertDontSee('Map Key Geoapify sama persis', false);
+    }
+
+    public function test_property_edit_page_has_no_shared_key_warning_when_map_key_is_blank(): void
+    {
+        $this->authenticate();
+
+        config()->set('services.geoapify.key', 'server-places-key');
+        config()->set('services.geoapify.map_key', '');
+        SettingsService::clearCache();
+
+        $property = $this->propertyWithCoords();
+
+        $this->get(route('admin.properties.edit', $property))
+            ->assertStatus(200)
+            ->assertDontSee('Map Key Geoapify sama persis', false);
     }
 }

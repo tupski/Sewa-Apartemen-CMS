@@ -207,7 +207,7 @@ Key relationships/fields to know:
 - **Upload validation**: validate file type and size on every upload path (FormRequest or controller validation). Never trust a filename or content type from the client.
 - **Preserve existing filesystem conventions** — follow how current uploads are stored/named/retrieved. Do not invent a parallel storage layout.
 - **Do not break featured-image relationships** — check which media/photo is used as the primary/thumbnail before reordering or deleting.
-- **SVG upload is currently allowed** — this is a known stored-XSS risk. Treat SVGs with caution: sanitize, restrict to trusted roles, or deny by default. Do not silently expand SVG acceptance.
+- **SVG upload is allowed and sanitized** — every SVG path (media library, URL import, site logo/favicon) goes through `upload_file()`, which runs `App\Services\SvgSanitizer` before storing: script/event handlers/`javascript:` links/`foreignObject`/external references are stripped and invalid SVG is rejected. Do not add an SVG-accepting path that bypasses `upload_file()`.
 - **URL import**: the media admin supports importing from a URL — keep SSRF protections intact (see [Security Rules](#15-security-rules)).
 
 ---
@@ -241,7 +241,7 @@ Key relationships/fields to know:
 
 - **`APP_DEBUG=true` is set in production** (per audit, SEC-critical). **Awareness rule: flag this to the user; do not make it worse** (e.g. never log stack traces, dumps, or request payloads that expose internals). Recommend `APP_DEBUG=false` in production.
 - **`cyberstrike.json` (security-scanner config that may contain credentials) is present in the repo working tree and IS listed in [`.gitignore`](.gitignore) (line 51)** — verify it is not committed with secrets. Do not add secrets, tokens, or credentials to it or any tracked file.
-- **SVG upload is allowed** — sanitize or restrict; treat uploaded SVGs as untrusted HTML (stored-XSS risk).
+- **SVG upload is sanitized at the `upload_file()` choke point** (`App\Services\SvgSanitizer`, fail-closed) — uploaded SVGs are served from the site domain, so never store one unsanitized or add an upload path that bypasses the helper.
 - **Admin Git dashboard uses Symfony Process** — pass commands as argument arrays, never shell strings (prevents shell injection).
 - **Contact map embeds** must go through [`app/Services/MapEmbedService.php`](app/Services/MapEmbedService.php) — never render raw iframe URLs from settings.
 - **Validate all input via FormRequest** — do not accept unvalidated request data into models.
@@ -277,10 +277,10 @@ Key relationships/fields to know:
 
 ## 18. Deployment Rules
 
-- **No CI/CD pipeline exists** (no `.github/` found) — deployments are manual.
+- **CI via GitHub Actions, deployments manual** — `.github/workflows/ci.yml` runs `npm ci && npm run build`, `npm test`, and `php artisan test` (PHP 8.3, SQLite in-memory via `phpunit.xml`) on every pull request and on pushes to `main`. Note: the Muse GitHub App cannot create workflow files (403, no `workflows` permission), so workflow changes must be committed by the repo owner. There is no CD: production deploys stay manual.
 - **Installer**: [`routes/install.php`](routes/install.php) + [`resources/views/install/*`](resources/views/install) + [`config/installer.php`](config/installer.php) — the app bootstraps setup through it. Do not bypass it silently.
 - **Queue worker**: `php artisan queue:work` (queue is `sync` in `.env`, `database` config default). The admin Geoapify sync uses `dispatchSync()` and is therefore inline regardless of the driver; set a real driver plus a worker only if you introduce genuinely background work.
-- **Geoapify credentials**: set in **Settings → Integrations** (`geoapify_api_key` / `geoapify_map_key` settings) — that is what `GeoapifyService::apiKey()`/`mapKey()` read first. `GEOAPIFY_API_KEY` in `.env` is only a fallback. Without either, the job early-returns and the map falls back to OSM tiles. Optional env fallbacks: `GEOAPIFY_MAP_KEY` (browser-exposed map tiles), `GEOAPIFY_RADIUS` (default 2000), `GEOAPIFY_MAX_RESULTS` (default 20). See [`docs/geoapify-setup.md`](docs/geoapify-setup.md).
+- **Geoapify credentials**: set in **Settings → Integrations** (`geoapify_api_key` / `geoapify_map_key` settings) — that is what `GeoapifyService::apiKey()`/`mapKey()` read first. `GEOAPIFY_API_KEY` in `.env` is only a fallback. Without either, the job early-returns and the map falls back to OSM tiles. Optional env fallbacks: `GEOAPIFY_MAP_KEY` (browser-exposed map tiles — a separate referrer-restricted key; SEC-003: it never falls back to the server key, blank means keyless OSM tiles), `GEOAPIFY_RADIUS` (default 2000), `GEOAPIFY_MAX_RESULTS` (default 20). See [`docs/geoapify-setup.md`](docs/geoapify-setup.md).
 - **Scheduler**: `php artisan schedule:run` via cron (see [`routes/console.php`](routes/console.php)).
 - **Production caching**: `php artisan route:cache` and `php artisan config:cache`.
 - **Storage link**: `php artisan storage:link` (required for the `public` disk used by `Media`).
