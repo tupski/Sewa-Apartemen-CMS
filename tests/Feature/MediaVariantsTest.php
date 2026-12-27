@@ -31,6 +31,16 @@ class MediaVariantsTest extends TestCase
 
     private ImageVariantService $service;
 
+    /**
+     * ImageVariantService is best-effort per codec: a GD build without
+     * AVIF (e.g. Ubuntu's php-gd) simply produces no AVIF ladder. Tests
+     * must assert AVIF output only where the codec actually exists.
+     */
+    private function avifSupported(): bool
+    {
+        return function_exists('imageavif') && (gd_info()['AVIF Support'] ?? false);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -82,14 +92,19 @@ class MediaVariantsTest extends TestCase
         $this->assertSame(2000, $variants['original'][0]['width']);
         $this->assertSame([400, 800, 1600], array_column(array_slice($variants['original'], 1), 'width'));
 
-        // WebP + AVIF ladders generated for a JPEG source (GD supports both here).
+        // WebP ladder generated for a JPEG source; AVIF only where GD has
+        // the codec (best-effort service, see avifSupported()).
         $this->assertArrayHasKey('webp', $variants);
         $this->assertCount(3, $variants['webp']);
-        $this->assertArrayHasKey('avif', $variants);
-        $this->assertCount(3, $variants['avif']);
+        if ($this->avifSupported()) {
+            $this->assertArrayHasKey('avif', $variants);
+            $this->assertCount(3, $variants['avif']);
+        } else {
+            $this->assertArrayNotHasKey('avif', $variants);
+        }
 
         // Files really exist on the disk and entries carry the right URL.
-        foreach (['original', 'webp', 'avif'] as $group) {
+        foreach (array_keys($variants) as $group) {
             foreach ($variants[$group] as $entry) {
                 Storage::disk('public')->assertExists($entry['path']);
                 $this->assertSame(
@@ -265,9 +280,13 @@ class MediaVariantsTest extends TestCase
         );
 
         $this->assertStringContainsString('<picture>', $html);
-        $this->assertStringContainsString('type="image/avif"', $html);
+        if ($this->avifSupported()) {
+            $this->assertStringContainsString('type="image/avif"', $html);
+            $this->assertStringContainsString('srcset="'.e($media->srcsetFor('avif')).'"', $html);
+        } else {
+            $this->assertStringNotContainsString('type="image/avif"', $html);
+        }
         $this->assertStringContainsString('type="image/webp"', $html);
-        $this->assertStringContainsString('srcset="'.e($media->srcsetFor('avif')).'"', $html);
         $this->assertStringContainsString('sizes="(min-width: 640px) 50vw, 100vw"', $html);
         // Intrinsic dimensions + lazy default.
         $this->assertStringContainsString('width="2000" height="1200"', $html);
@@ -334,9 +353,11 @@ class MediaVariantsTest extends TestCase
             ->getContent();
 
         // Exactly one LCP image preload, using imagesrcset when variants exist.
+        // Preferred format is AVIF where GD supports it, WebP otherwise.
+        $preferred = $this->avifSupported() ? 'avif' : 'webp';
         $this->assertSame(1, substr_count($html, 'rel="preload" as="image"'));
-        $this->assertStringContainsString('imagesrcset="'.e($media->srcsetFor('avif')).'"', $html);
-        $this->assertStringContainsString('type="image/avif"', $html);
+        $this->assertStringContainsString('imagesrcset="'.e($media->srcsetFor($preferred)).'"', $html);
+        $this->assertStringContainsString('type="image/'.$preferred.'"', $html);
         $this->assertStringContainsString('imagesizes="(min-width: 768px) 25vw, 100vw"', $html);
         $this->assertStringContainsString('fetchpriority="high"', $html);
 
