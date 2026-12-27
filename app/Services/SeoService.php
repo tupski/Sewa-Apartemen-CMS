@@ -12,6 +12,14 @@ use Illuminate\Support\Str;
 class SeoService
 {
     /**
+     * Robots directive for indexable public pages. The max-* allowances keep
+     * the page eligible for full snippets / large image previews, which AI
+     * Overviews and AI Mode require (indexed + snippet-eligible). Pages that
+     * are intentionally noindex keep their own directive and never use this.
+     */
+    public const INDEXABLE_ROBOTS = 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1';
+
+    /**
      * Build the standardized <title> string.
      *
      * Rules:
@@ -281,7 +289,7 @@ class SeoService
             'description' => static::description($description),
             'canonical' => $url ? static::canonical($url) : url()->current(),
             'image' => $image,
-            'robots' => 'index, follow',
+            'robots' => self::INDEXABLE_ROBOTS,
             'type' => $type,
             'site_name' => SettingsService::get('site_name', config('app.name')),
             'price_amount' => null,
@@ -375,7 +383,7 @@ class SeoService
             if ($override->canonical_url) {
                 $meta['canonical'] = $override->canonical_url;
             }
-            $meta['robots'] = $override->index_status ? 'index, follow' : 'noindex, follow';
+            $meta['robots'] = $override->index_status ? self::INDEXABLE_ROBOTS : 'noindex, follow';
             if (! empty($og['image']) || ! empty($tw['image'])) {
                 $meta['image'] = $og['image'] ?? $tw['image'];
             }
@@ -484,7 +492,7 @@ class SeoService
         }
 
         $canonical = $seo?->canonical_url ?? url()->current();
-        $robots = ($seo && ! $seo->index_status) ? 'noindex, follow' : 'index, follow';
+        $robots = ($seo && ! $seo->index_status) ? 'noindex, follow' : self::INDEXABLE_ROBOTS;
 
         $og = $seo?->open_graph ?? [];
         $tw = $seo?->twitter ?? [];
@@ -555,7 +563,7 @@ class SeoService
             'description' => static::description(strip_tags((string) ($data['description'] ?? ''))),
             'canonical' => $data['canonical'] ?? url()->current(),
             'image' => $data['image'] ?? '',
-            'robots' => $data['robots'] ?? 'index, follow',
+            'robots' => $data['robots'] ?? self::INDEXABLE_ROBOTS,
             'type' => $data['type'] ?? 'website',
             'site_name' => $data['site_name'] ?? SettingsService::get('site_name', config('app.name')),
             'price_amount' => $data['price_amount'] ?? null,
@@ -576,7 +584,7 @@ class SeoService
             'description' => static::description(SettingsService::get('site_description', '')),
             'canonical' => url()->current(),
             'image' => '',
-            'robots' => 'index, follow',
+            'robots' => self::INDEXABLE_ROBOTS,
             'type' => 'website',
             'site_name' => SettingsService::get('site_name', config('app.name')),
             'price_amount' => null,
@@ -600,6 +608,11 @@ class SeoService
         if ($model instanceof Property) {
             $url = route('properties.public.show', $model);
             $schemas[] = SchemaService::realEstateListing($model, $url);
+            // Only present when the listing has Google's required
+            // VacationRental data (photo, geo, max guests); see SchemaService.
+            if ($vacationRental = SchemaService::vacationRental($model, $url)) {
+                $schemas[] = $vacationRental;
+            }
             $schemas[] = SchemaService::breadcrumbList([
                 'Home' => url('/'),
                 'Apartments' => slug_url('slug_apartments', 'apartments'),

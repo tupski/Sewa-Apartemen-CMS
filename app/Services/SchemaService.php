@@ -163,6 +163,115 @@ class SchemaService
     }
 
     /**
+     * VacationRental schema for a published property, or null when the
+     * listing lacks Google's required data.
+     *
+     * Google requires name, a stable identifier, image, geo coordinates, and
+     * containsPlace.occupancy.value (max guests). Emitting the type without
+     * those is ineligible noise, so listings missing max_guests, a photo, or
+     * coordinates keep only the RealEstateListing schema. Eligibility for
+     * Google's vacation-rental display additionally needs Hotel Center /
+     * early-adopter access and at least 8 photos — this markup is correct
+     * structured data either way, not a promise of a rich result.
+     * No rating/review is ever invented: the CMS stores none.
+     */
+    public static function vacationRental(Property $property, ?string $url = null): ?array
+    {
+        $url ??= route('properties.public.show', $property);
+
+        $images = collect([$property->featuredImage?->url])
+            ->merge($property->photos->map(fn ($photo) => $photo->media?->url))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if (! $property->name
+            || $images === []
+            || $property->latitude === null
+            || $property->longitude === null
+            || ! $property->max_guests) {
+            return null;
+        }
+
+        $accommodation = [
+            '@type' => 'Accommodation',
+            'additionalType' => 'EntirePlace',
+            'occupancy' => [
+                '@type' => 'QuantitativeValue',
+                'value' => (int) $property->max_guests,
+            ],
+        ];
+
+        if ($property->amenities->isNotEmpty()) {
+            $accommodation['amenityFeature'] = $property->amenities
+                ->map(fn ($amenity): array => [
+                    '@type' => 'LocationFeatureSpecification',
+                    'name' => (string) $amenity->name,
+                    'value' => true,
+                ])->values()->all();
+        }
+
+        $schema = [
+            '@context' => 'https://schema.org',
+            '@type' => 'VacationRental',
+            '@id' => $url.'#vacation-rental',
+            // Stable across name/price edits: the numeric id never changes.
+            'identifier' => 'property-'.$property->id,
+            'additionalType' => 'Apartment',
+            'name' => (string) $property->name,
+            'description' => Str::limit(strip_tags((string) ($property->description ?? '')), 300),
+            'url' => $url,
+            'image' => $images,
+            'brand' => ['@id' => url('/').'#organization'],
+            'geo' => [
+                '@type' => 'GeoCoordinates',
+                'latitude' => (float) $property->latitude,
+                'longitude' => (float) $property->longitude,
+            ],
+            'containsPlace' => $accommodation,
+        ];
+
+        if ($property->address || $property->city || $property->province || $property->postal_code) {
+            $address = ['@type' => 'PostalAddress'];
+            if ($property->address) {
+                $address['streetAddress'] = $property->address;
+            }
+            if ($property->city) {
+                $address['addressLocality'] = $property->city;
+            }
+            if ($property->province) {
+                $address['addressRegion'] = $property->province;
+            }
+            if ($property->postal_code) {
+                $address['postalCode'] = $property->postal_code;
+            }
+            $address['addressCountry'] = 'ID';
+            $schema['address'] = $address;
+        }
+
+        if ($property->checkin_time) {
+            $schema['checkinTime'] = (string) $property->checkin_time;
+        }
+        if ($property->checkout_time) {
+            $schema['checkoutTime'] = (string) $property->checkout_time;
+        }
+
+        $lowestPrice = $property->lowestPrice();
+        if ($lowestPrice !== null && $lowestPrice > 0) {
+            $schema['offers'] = [
+                '@type' => 'Offer',
+                'url' => $url,
+                'price' => $lowestPrice,
+                'priceCurrency' => 'IDR',
+                'availability' => 'https://schema.org/InStock',
+            ];
+        }
+
+        return $schema;
+    }
+
+    /**
      * Promotion page schema.
      */
     public static function promotionPage(string $name, string $description, string $url, iterable $vouchers = []): array

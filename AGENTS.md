@@ -223,6 +223,11 @@ Key relationships/fields to know:
 - **Preserve** canonical tags, existing metadata, semantic headings, and slugs when editing views or content.
 - **Do not hide SEO content unnecessarily** — keep titles/descriptions/headings present and meaningful.
 - **Do not create duplicate URLs** — always route through existing slug/redirect logic; never add parallel URL patterns that can collide.
+- **llms.txt EXISTS** — [`app/Services/LlmsTxtService.php`](app/Services/LlmsTxtService.php) generates dynamic `/llms.txt` (brand/settings + published properties/posts/pages only; cached, invalidated on model save/delete and settings change). Google Search ignores llms.txt; it is a courtesy index for AI agents, never sell it as a ranking lever and never hardcode brand/prices into it.
+- **robots.txt AI crawlers** — [`RobotsService`](app/Services/RobotsService.php): AI *search* bots (OAI-SearchBot, Claude-SearchBot, PerplexityBot) allowed with private areas still disallowed; AI *training* bots (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot, Bytespider, meta-externalagent) blocked. The `robots_txt` settings override still wins verbatim.
+- **IndexNow is opt-in** — [`IndexNowService`](app/Services/IndexNowService.php) + `PingIndexNowJob`: property/post save/delete queues a ping only when `INDEXNOW_KEY` is configured (key file served dynamically at `/{key}.txt`); blank key = fully off. Ping failures never fail an admin save. Google does not participate in IndexNow.
+- **VacationRental schema is conditional** — [`SchemaService::vacationRental()`](app/Services/SchemaService.php) emits only when Google's required data exists (photo, geo, `max_guests`); otherwise the property keeps RealEstateListing only. Never invent ratings/reviews.
+- **No hreflang — locale is session-only.** `LocaleMiddleware` resolves language from session/DB default/geo; there is no per-language URL, so hreflang alternate links would be fake. Adding hreflang requires URL-per-language routing first (a separate, approved project).
 
 ---
 

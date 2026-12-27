@@ -236,7 +236,9 @@ class ServicesTest extends TestCase
             'description' => 'Array Desc',
         ]);
 
-        $this->assertEquals('index, follow', $meta['robots']);
+        // Indexable pages allow full snippets / large image previews so they
+        // stay eligible for AI Overviews / AI Mode citations.
+        $this->assertEquals(SeoService::INDEXABLE_ROBOTS, $meta['robots']);
         $this->assertStringContainsString('Array Title', $meta['title']);
     }
 
@@ -265,7 +267,7 @@ class ServicesTest extends TestCase
         $xml = $service->generate();
 
         $this->assertStringContainsString('<?xml version="1.0" encoding="UTF-8"?>', $xml);
-        $this->assertStringContainsString('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', $xml);
+        $this->assertStringContainsString('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">', $xml);
         $this->assertStringContainsString('<url>', $xml);
         $this->assertStringContainsString('<loc>', $xml);
         $this->assertStringContainsString('</urlset>', $xml);
@@ -276,7 +278,10 @@ class ServicesTest extends TestCase
         $service = new SitemapService;
         $xml = $service->generate();
 
-        $this->assertStringContainsString('<priority>1.0</priority>', $xml);
+        $this->assertStringContainsString('<loc>'.url('/').'</loc>', $xml);
+        // changefreq/priority were removed: Google ignores both.
+        $this->assertStringNotContainsString('<priority>', $xml);
+        $this->assertStringNotContainsString('<changefreq>', $xml);
     }
 
     public function test_sitemap_includes_published_pages(): void

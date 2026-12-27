@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\IndexNowService;
+use App\Services\LlmsTxtService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
@@ -92,16 +94,20 @@ class Post extends Model
             }
         });
 
-        static::saved(function () {
+        static::saved(function (Post $post) {
             Cache::forget('sitemap.xml');
+            Cache::forget(LlmsTxtService::CACHE_KEY);
             Cache::forget('blog_sidebar');
             Cache::forget('dashboard_stats');
+            IndexNowService::queue([route('blog.show', $post->slug)]);
         });
 
-        static::deleted(function () {
+        static::deleted(function (Post $post) {
             Cache::forget('sitemap.xml');
+            Cache::forget(LlmsTxtService::CACHE_KEY);
             Cache::forget('blog_sidebar');
             Cache::forget('dashboard_stats');
+            IndexNowService::queue([route('blog.show', $post->slug)]);
         });
     }
 
