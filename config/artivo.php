@@ -37,4 +37,24 @@ return [
 
     'url' => 'https://artivo.artupski.com',
 
+    /*
+    |--------------------------------------------------------------------------
+    | Post-update Binary Overrides
+    |--------------------------------------------------------------------------
+    |
+    | Absolute paths to npm/node/composer for the Version Control
+    | post-update buttons (Rebuild Assets etc.). Leave empty for automatic
+    | discovery (PATH, nvm/fnm/Volta in the site user's home, aaPanel,
+    | cPanel, Plesk). Set only when discovery fails on your server: run
+    | `which npm` in the server terminal and paste the result, then
+    | `php artisan config:clear`.
+    |
+    */
+
+    'binaries' => [
+        'npm' => env('ARTIVO_NPM_BINARY'),
+        'node' => env('ARTIVO_NODE_BINARY'),
+        'composer' => env('ARTIVO_COMPOSER_BINARY'),
+    ],
+
 ];

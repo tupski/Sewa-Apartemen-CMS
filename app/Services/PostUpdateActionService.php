@@ -96,33 +96,139 @@ class PostUpdateActionService
     }
 
     /**
-     * Locate a CLI binary: PATH first, then the usual install locations on
-     * aaPanel / shared hosting where the FPM PATH is minimal. Falls back to
-     * the bare name so the failure message still names the missing tool.
+     * Locate a CLI binary. Order: explicit .env override
+     * (ARTIVO_NPM_BINARY / ARTIVO_NODE_BINARY / ARTIVO_COMPOSER_BINARY via
+     * config/artivo.php), then PATH, then the usual install locations.
+     *
+     * The extra locations matter because PHP-FPM/aaPanel workers run with a
+     * minimal PATH and often a different HOME than the SSH login shell:
+     * npm installed through nvm/fnm/Volta works in the user's terminal yet
+     * is invisible to the web process, which made the Rebuild Assets button
+     * fail with "binary tidak ditemukan" on a server where npm clearly
+     * exists. Falls back to the bare name so the failure message still
+     * names the missing tool.
+     *
+     * @param  null|array<int, string>  $homes  home dirs to search (tests);
+     *                                           null = detect from environment
+     * @param  null|array<int, string>  $systemRoots  absolute dir prefixes for
+     *                                                panel installs (tests)
      */
-    public static function findBinary(string $name): string
+    public static function findBinary(string $name, ?array $homes = null, ?array $systemRoots = null): string
     {
+        $override = config("artivo.binaries.{$name}");
+        if (is_string($override) && trim($override) !== '') {
+            return trim($override);
+        }
+
         $found = (new ExecutableFinder)->find($name);
         if ($found !== null) {
             return $found;
         }
 
-        $candidates = [
-            '/usr/local/bin/'.$name,
-            '/usr/bin/'.$name,
-            '/opt/homebrew/bin/'.$name,
-        ];
-        // aaPanel installs Node under /www/server/nodejs/<version>/bin.
-        foreach (glob('/www/server/nodejs/*/bin/'.$name) ?: [] as $path) {
-            $candidates[] = $path;
-        }
-        foreach ($candidates as $candidate) {
+        foreach (self::candidatePaths($name, $homes, $systemRoots) as $candidate) {
             if (is_executable($candidate)) {
                 return $candidate;
             }
         }
 
         return $name;
+    }
+
+    /**
+     * Candidate absolute paths for a binary, most specific first. Versioned
+     * installs (nvm/fnm/n/panels) are sorted newest version first so a
+     * server with several Node versions uses the latest.
+     *
+     * @param  null|array<int, string>  $homes
+     * @param  null|array<int, string>  $systemRoots
+     * @return array<int, string>
+     */
+    public static function candidatePaths(string $name, ?array $homes = null, ?array $systemRoots = null): array
+    {
+        $homes ??= self::detectHomes();
+        $systemRoots ??= [''];
+
+        $patterns = [];
+        foreach ($homes as $home) {
+            $home = rtrim($home, '/');
+            if ($home === '') {
+                continue;
+            }
+            $patterns[] = $home.'/.nvm/versions/node/*/bin/'.$name;
+            $patterns[] = $home.'/.local/share/fnm/node-versions/*/installation/bin/'.$name;
+            $patterns[] = $home.'/.volta/bin/'.$name;
+            $patterns[] = $home.'/.local/bin/'.$name;
+        }
+        foreach ($systemRoots as $root) {
+            $patterns[] = $root.'/usr/local/n/versions/node/*/bin/'.$name;
+            $patterns[] = $root.'/www/server/nodejs/*/bin/'.$name;
+            $patterns[] = $root.'/www/server/nvm/versions/node/*/bin/'.$name;
+            $patterns[] = $root.'/opt/cpanel/ea-nodejs*/bin/'.$name;
+            $patterns[] = $root.'/opt/plesk/node/*/bin/'.$name;
+            $patterns[] = $root.'/usr/local/bin/'.$name;
+            $patterns[] = $root.'/usr/bin/'.$name;
+            $patterns[] = $root.'/opt/homebrew/bin/'.$name;
+        }
+
+        $candidates = [];
+        foreach ($patterns as $pattern) {
+            if (! str_contains($pattern, '*')) {
+                $candidates[] = $pattern;
+                continue;
+            }
+            $matches = glob($pattern) ?: [];
+            usort($matches, fn ($a, $b) => version_compare(self::versionInPath($b), self::versionInPath($a)));
+            array_push($candidates, ...$matches);
+        }
+
+        return array_values(array_unique($candidates));
+    }
+
+    /** First semver-looking segment of a path, for newest-first sorting. */
+    private static function versionInPath(string $path): string
+    {
+        return preg_match('/v?(\d+\.\d+(?:\.\d+)?)/', $path, $m) ? $m[1] : '0';
+    }
+
+    /**
+     * Home directories worth searching: the process HOME, the passwd home
+     * of the effective user, and — when the project lives under
+     * /home/<user>/... — that site user's home, because the FPM pool user
+     * (www-data/nobody) often differs from the account that installed nvm.
+     * The username is derived from the project path, never hardcoded.
+     *
+     * @return array<int, string>
+     */
+    private static function detectHomes(): array
+    {
+        $homes = [];
+        $envHome = getenv('HOME');
+        if (is_string($envHome) && $envHome !== '') {
+            $homes[] = $envHome;
+        }
+        if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
+            $passwd = posix_getpwuid(posix_geteuid());
+            if (is_array($passwd) && ! empty($passwd['dir'])) {
+                $homes[] = $passwd['dir'];
+            }
+        }
+        if (preg_match('#^(/home/[^/]+)/#', base_path(), $m)) {
+            $homes[] = $m[1];
+        }
+
+        return array_values(array_unique($homes));
+    }
+
+    /** Human summary of where findBinary() looked, for error messages. */
+    public static function searchSummary(string $name): string
+    {
+        $envKey = 'ARTIVO_'.strtoupper($name).'_BINARY';
+
+        return 'Sudah dicek: PATH proses web server, nvm/fnm/Volta di home user situs, '
+            .'/usr/local/bin, /usr/bin, aaPanel (/www/server/nodejs), cPanel, dan Plesk. '
+            ."Kalau '{$name}' jalan di terminal server (cek dengan: which {$name}), "
+            ."set {$envKey}=<hasil which {$name}> di .env lalu jalankan php artisan config:clear. "
+            .'Atau jalankan perintah manualnya lewat terminal.';
     }
 
     /**
@@ -212,13 +318,17 @@ class PostUpdateActionService
             'HOME' => storage_path('app'),
             'COMPOSER_HOME' => storage_path('app/composer'),
             'npm_config_cache' => storage_path('app/npm-cache'),
-            'PATH' => implode(':', array_filter([
+            // Dirs of the resolved binaries first: npm's shebang is
+            // `#!/usr/bin/env node`, so node's dir must be on PATH even
+            // when npm and node live in different version-manager dirs.
+            // Bare names (not found) yield '.', which must not pollute PATH.
+            'PATH' => implode(':', array_unique(array_filter([
                 dirname(self::findBinary('npm')),
                 dirname(self::findBinary('node')),
                 dirname(self::findBinary('composer')),
                 '/usr/local/bin', '/usr/bin', '/bin',
                 getenv('PATH') ?: '',
-            ])),
+            ], fn ($dir) => $dir !== '' && $dir !== '.'))),
         ];
     }
 
@@ -240,8 +350,8 @@ class PostUpdateActionService
                 : (new ExecutableFinder)->find($binary) !== null;
             if (! $executable) {
                 throw new \RuntimeException(
-                    "Binary '{$binary}' tidak ditemukan/tidak bisa dieksekusi oleh proses web server. "
-                    .'Install dulu di server, atau jalankan perintah manualnya lewat terminal.'
+                    "Binary '{$binary}' tidak ditemukan atau tidak bisa dieksekusi oleh proses web server. "
+                    .self::searchSummary(basename($binary))
                 );
             }
         }
@@ -253,8 +363,8 @@ class PostUpdateActionService
                 : (new ExecutableFinder)->find($node) !== null;
             if (! $nodeOk) {
                 throw new \RuntimeException(
-                    "Binary 'node' tidak ditemukan di PATH proses web server, padahal npm membutuhkannya. "
-                    .'Install Node.js di server, atau jalankan perintah manualnya lewat terminal.'
+                    "Binary 'node' tidak ditemukan oleh proses web server, padahal npm membutuhkannya. "
+                    .self::searchSummary('node')
                 );
             }
         }

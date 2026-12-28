@@ -415,6 +415,8 @@
     "settings.validation_hex_color": "Enter a colour as a 6-digit hex code, for example #3b82f6.",
     "settings.validation_ga4_id": "Enter a valid Google tag ID, for example G-ABC1234567 (GA4), GT-ABC1234 (Google tag) or AW-123456789 (Google Ads). It must start with G-, GT- or AW- followed by 4 to 15 letters or numbers. A Universal Analytics ID (UA-…) belongs in the Google Analytics (Legacy) field.",
     "settings.validation_gtm_id": "Enter a valid Google Tag Manager container ID, for example GTM-ABC1234. It must start with GTM- followed by 4 to 12 letters or numbers. A Google tag ID (GT-…), Google Ads ID (AW-…), GA4 ID (G-…) or Universal Analytics ID (UA-…) will not work here — use the matching field instead.",
+    "settings.gtm_id_relocated": "ID :id is not a GTM container, so it was automatically moved to the :field field and the Google Tag Manager field was cleared. If you have a real GTM container, enter its GTM-... ID there.",
+    "settings.gtm_id_conflict": "ID :id in the Google Tag Manager field actually belongs in the :field field, but that field already contains :existing. Nothing was overwritten — clear one of the fields and save again.",
     "settings.validation_meta_pixel_id": "Enter a valid Meta (Facebook) Pixel ID: 10 to 16 digits only, for example 1234567890123456.",
     "settings.validation_clarity_id": "Enter a valid Microsoft Clarity project ID: 4 to 20 letters or numbers, for example abc123xyz.",
     "settings.validation_search_console_token": "Enter a valid Google Search Console verification token: 10 to 100 letters, numbers, hyphens or underscores. Paste only the content value, not the whole meta tag.",

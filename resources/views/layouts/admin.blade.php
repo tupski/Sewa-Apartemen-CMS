@@ -502,7 +502,6 @@
             <!-- ─── Toast Notification Container (Task 2) ──────────────────────── -->
             <div id="toast-container"
                  x-data="toastManager()"
-                 x-init="init()"
                  class="fixed bottom-6 right-6 z-[9999] flex flex-col-reverse gap-3 pointer-events-none"
                  aria-live="polite"
                  aria-atomic="false">
@@ -575,6 +574,8 @@
                         @endif
                     },
                     add(message, type = 'info') {
+                        // Dedupe: identical visible toast is shown once.
+                        if (this.toasts.some(t => t.visible && t.message === message && t.type === type)) return;
                         const id = ++this._counter;
                         this.toasts.push({ id, message, type, visible: true });
                         setTimeout(() => this.remove(id), 4000);
@@ -617,7 +618,7 @@
 
         <!-- Calendar Modal -->
         <x-modal name="calendar-modal" maxWidth="lg">
-            <div x-data="calendarModal()" x-init="init()">
+            <div x-data="calendarModal()">
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">
                         <h3 class="text-lg font-semibold text-gray-800 dark:text-white">{{ __('holiday.title') }}</h3>
