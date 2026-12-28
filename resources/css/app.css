@@ -398,6 +398,20 @@ body {
     background: #1f2937;
 }
 
+/* Blog article body: slightly larger, comfortable reading measure.
+   Scoped to the blog detail page so page/property prose is unchanged. */
+.blog-prose {
+    font-size: 1.0625rem;
+    line-height: 1.8;
+    overflow-wrap: break-word;
+}
+.blog-prose h2 { font-size: 1.625rem; }
+.blog-prose h3 { font-size: 1.375rem; }
+.blog-prose table {
+    display: block;
+    overflow-x: auto;
+}
+
 /* =====================================================
    WhatsApp Floating Button — Pulse / Attention Animation
    ===================================================== */
