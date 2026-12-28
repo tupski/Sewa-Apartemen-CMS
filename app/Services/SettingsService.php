@@ -50,6 +50,8 @@ class SettingsService
         );
 
         self::clearCache();
+        // Brand/contact settings are baked into the cached /llms.txt.
+        Cache::forget(LlmsTxtService::CACHE_KEY);
     }
 
     /**

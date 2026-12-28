@@ -57,6 +57,13 @@ Route::get('/search/suggest', [SearchController::class, 'suggest'])
 // Public SEO routes
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SeoController::class, 'robots'])->name('robots');
+Route::get('/llms.txt', [SeoController::class, 'llms'])->name('llms');
+// IndexNow ownership key file (/{key}.txt). Registered after the fixed
+// .txt routes above so it can never shadow robots.txt / llms.txt; the
+// controller 404s unless the segment is exactly the configured key.
+Route::get('/{indexNowKey}.txt', [SeoController::class, 'indexNowKey'])
+    ->where('indexNowKey', '[A-Za-z0-9-]{8,128}')
+    ->name('indexnow.key');
 
 // Public Contact page + form submission
 Route::get('/kontak', [ContactController::class, 'index'])->name('contact');

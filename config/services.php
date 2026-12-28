@@ -35,6 +35,14 @@ return [
         ],
     ],
 
+    // IndexNow URL-change pings (Bing/Yandex/Naver/...; not Google).
+    // Blank key = feature fully off: no pings, no key file served.
+    // Generate a key with: openssl rand -hex 16
+    'indexnow' => [
+        'key' => env('INDEXNOW_KEY', ''),
+        'endpoint' => env('INDEXNOW_ENDPOINT', 'https://api.indexnow.org/indexnow'),
+    ],
+
     'geoapify' => [
         'key' => env('GEOAPIFY_API_KEY', ''),
         // SEC-003: NO fallback to GEOAPIFY_API_KEY — the map key is rendered

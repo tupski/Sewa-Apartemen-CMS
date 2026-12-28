@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Cache;
 
 class SitemapService
 {
+    /** Max images listed per URL (Google allows up to 1,000). */
+    protected const MAX_IMAGES_PER_URL = 20;
+
     /**
      * Generate cached sitemap XML content.
      */
@@ -19,23 +22,27 @@ class SitemapService
 
     /**
      * Build the raw XML sitemap.
+     *
+     * Only loc + a truthful lastmod + images are emitted. changefreq and
+     * priority are omitted on purpose: Google ignores both, and a fabricated
+     * "changed just now" lastmod teaches crawlers to distrust the file.
      */
     protected function buildXml(): string
     {
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n";
-        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
+        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'
+            .' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'."\n";
 
         foreach ($this->collectUrls() as $url) {
             $xml .= "  <url>\n";
             $xml .= '    <loc>'.e($url['loc'])."</loc>\n";
-            if (isset($url['lastmod'])) {
+            if (! empty($url['lastmod'])) {
                 $xml .= '    <lastmod>'.e($url['lastmod'])."</lastmod>\n";
             }
-            if (isset($url['changefreq'])) {
-                $xml .= '    <changefreq>'.e($url['changefreq'])."</changefreq>\n";
-            }
-            if (isset($url['priority'])) {
-                $xml .= '    <priority>'.e($url['priority'])."</priority>\n";
+            foreach ($url['images'] ?? [] as $image) {
+                $xml .= "    <image:image>\n";
+                $xml .= '      <image:loc>'.e($image)."</image:loc>\n";
+                $xml .= "    </image:image>\n";
             }
             $xml .= "  </url>\n";
         }
@@ -46,71 +53,103 @@ class SitemapService
     /**
      * Collect all indexable public URLs using named routes and configurable slugs.
      *
-     * @return array<int, array{loc: string, lastmod?: string, changefreq?: string, priority?: string}>
+     * lastmod always comes from a real updated_at. Aggregate pages
+     * (homepage, listing, blog index) use the newest change among the
+     * content they aggregate; static pages without an underlying record
+     * (promotions, contact) omit lastmod instead of faking one.
+     *
+     * @return array<int, array{loc: string, lastmod?: string|null, images?: array<int, string>}>
      */
     protected function collectUrls(): array
     {
-        $now = now()->toIso8601String();
+        $properties = Property::published()
+            ->with(['featuredImage', 'photos.media'])
+            ->orderBy('order')
+            ->orderBy('name')
+            ->get();
+        $posts = Post::published()->orderByDesc('published_at')->get();
+        $pages = Page::published()->get();
+
+        $propertyLastmod = $this->newestLastmod($properties);
+        $postLastmod = $this->newestLastmod($posts);
+        $homeLastmod = collect([$propertyLastmod, $postLastmod, $this->newestLastmod($pages)])
+            ->filter()
+            ->max();
+
         $urls = [
-            [
-                'loc' => route('home'),
-                'lastmod' => $now,
-                'changefreq' => 'daily',
-                'priority' => '1.0',
-            ],
-            [
-                'loc' => route('properties.public.index'),
-                'lastmod' => $now,
-                'changefreq' => 'daily',
-                'priority' => '0.9',
-            ],
-            [
-                'loc' => route('blog.index'),
-                'lastmod' => $now,
-                'changefreq' => 'weekly',
-                'priority' => '0.7',
-            ],
-            [
-                'loc' => route('promotions'),
-                'lastmod' => $now,
-                'changefreq' => 'weekly',
-                'priority' => '0.7',
-            ],
-            [
-                'loc' => route('contact'),
-                'lastmod' => $now,
-                'changefreq' => 'monthly',
-                'priority' => '0.5',
-            ],
+            ['loc' => route('home'), 'lastmod' => $homeLastmod],
+            ['loc' => route('properties.public.index'), 'lastmod' => $propertyLastmod],
+            ['loc' => route('blog.index'), 'lastmod' => $postLastmod],
+            ['loc' => route('promotions')],
+            ['loc' => route('contact')],
         ];
 
-        foreach (Property::published()->get(['slug', 'updated_at']) as $property) {
+        foreach ($properties as $property) {
             $urls[] = [
                 'loc' => route('properties.public.show', $property),
-                'lastmod' => $property->updated_at?->toIso8601String() ?? $now,
-                'changefreq' => 'weekly',
-                'priority' => '0.8',
+                'lastmod' => $property->updated_at?->toIso8601String(),
+                'images' => $this->propertyImages($property),
             ];
         }
 
-        foreach (Page::published()->get(['slug', 'updated_at']) as $page) {
+        foreach ($pages as $page) {
             $urls[] = [
                 'loc' => url('/'.$page->slug),
-                'lastmod' => $page->updated_at?->toIso8601String() ?? $now,
-                'changefreq' => 'monthly',
-                'priority' => '0.6',
+                'lastmod' => $page->updated_at?->toIso8601String(),
             ];
         }
 
-        foreach (Post::published()->get(['slug', 'updated_at']) as $post) {
+        foreach ($posts as $post) {
+            $images = [];
+            if ($post->featured_image) {
+                $image = SeoService::absoluteImageUrl($post->featured_image);
+                if ($image !== '') {
+                    $images[] = $image;
+                }
+            }
             $urls[] = [
                 'loc' => route('blog.show', $post->slug),
-                'lastmod' => $post->updated_at?->toIso8601String() ?? $now,
-                'changefreq' => 'monthly',
-                'priority' => '0.6',
+                'lastmod' => $post->updated_at?->toIso8601String(),
+                'images' => $images,
             ];
         }
 
         return $urls;
+    }
+
+    /**
+     * Newest updated_at (ISO 8601) among the given records, or null.
+     */
+    protected function newestLastmod($records): ?string
+    {
+        $newest = $records
+            ->map(fn ($record) => $record->updated_at)
+            ->filter()
+            ->max();
+
+        return $newest?->toIso8601String();
+    }
+
+    /**
+     * Absolute image URLs for a property: featured image first, then the
+     * gallery, deduplicated and capped.
+     *
+     * @return array<int, string>
+     */
+    protected function propertyImages(Property $property): array
+    {
+        $images = [];
+
+        if ($property->featuredImage?->url) {
+            $images[] = $property->featuredImage->url;
+        }
+
+        foreach ($property->photos as $photo) {
+            if ($photo->media?->url) {
+                $images[] = $photo->media->url;
+            }
+        }
+
+        return array_slice(array_values(array_unique($images)), 0, self::MAX_IMAGES_PER_URL);
     }
 }

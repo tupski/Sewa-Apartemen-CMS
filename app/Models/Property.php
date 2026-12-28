@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\IndexNowService;
+use App\Services\LlmsTxtService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -527,14 +529,20 @@ class Property extends Model
      */
     protected static function booted(): void
     {
-        static::saved(function () {
+        static::saved(function (Property $property) {
             Cache::forget('sitemap.xml');
+            Cache::forget(LlmsTxtService::CACHE_KEY);
             Cache::forget('dashboard_stats');
+            // Publish, update, or unpublish: tell IndexNow engines the URL
+            // changed (no-op until INDEXNOW_KEY is configured).
+            IndexNowService::queue([route('properties.public.show', $property)]);
         });
 
-        static::deleted(function () {
+        static::deleted(function (Property $property) {
             Cache::forget('sitemap.xml');
+            Cache::forget(LlmsTxtService::CACHE_KEY);
             Cache::forget('dashboard_stats');
+            IndexNowService::queue([route('properties.public.show', $property)]);
         });
     }
 }

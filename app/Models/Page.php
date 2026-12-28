@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Services\LlmsTxtService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 class Page extends Model
 {
@@ -46,6 +48,16 @@ class Page extends Model
                 static::where('is_homepage', true)
                     ->update(['is_homepage' => false]);
             }
+        });
+
+        static::saved(function () {
+            Cache::forget('sitemap.xml');
+            Cache::forget(LlmsTxtService::CACHE_KEY);
+        });
+
+        static::deleted(function () {
+            Cache::forget('sitemap.xml');
+            Cache::forget(LlmsTxtService::CACHE_KEY);
         });
 
         static::updated(function ($page) {

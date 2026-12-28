@@ -20,13 +20,31 @@ _SEO architecture for **Artivo CMS**: polymorphic metadata, the `seo` component,
 - Generator: [`SitemapService`](../app/Services/SitemapService.php).
 - Route: `GET /sitemap.xml` → [`SeoController::sitemap`](../app/Http/Controllers/SeoController.php) ([`routes/web.php`](../routes/web.php:53)).
 - Memuat homepage, properti published, halaman published, dan entri blog.
+- `lastmod` selalu dari `updated_at` asli (halaman agregat memakai perubahan konten terbaru yang diagregasi; halaman statis tanpa record tidak memakai lastmod palsu). Foto properti/artikel masuk sebagai image sitemap (`xmlns:image`). `changefreq`/`priority` sengaja tidak dikeluarkan — Google mengabaikannya.
 - **Jangan tambahkan generator sitemap kedua** — reuse `SitemapService`.
 
 ## robots.txt / _robots.txt_
 
 - Service: [`RobotsService`](../app/Services/RobotsService.php).
-- Route: `GET /robots.txt` → [`SeoController::robots`](../app/Http/Controllers/SeoController.php) ([`routes/web.php`](../routes/web.php:54)).
+- Route: `GET /robots.txt` → [`SeoController::robots`](../app/Http/Controllers/SeoController.php).
+- Bot *search* AI (OAI-SearchBot, Claude-SearchBot, PerplexityBot) diizinkan agar situs bisa dikutip di jawaban AI, area privat tetap `Disallow`. Bot *training* AI (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot, Bytespider, meta-externalagent) diblokir. Override `robots_txt` di Settings tetap menang persis.
+- Halaman publik yang terindeks memakai meta robots `index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1` (`SeoService::INDEXABLE_ROBOTS`) agar memenuhi syarat snippet AI Overviews/AI Mode; halaman noindex tidak berubah.
 - Halaman admin memiliki `<meta name="robots" content="noindex, nofollow">` di layout admin.
+
+## llms.txt / _llms.txt_
+
+- Service: [`LlmsTxtService`](../app/Services/LlmsTxtService.php), route `GET /llms.txt`.
+- Indeks Markdown dinamis dari database/settings: brand, ringkasan, halaman utama, properti published (+ kota, tipe unit, jenis sewa, harga mulai), artikel terbaru (maks. 20), halaman published, kontak/WhatsApp. Draft tidak pernah tampil; cache dibatalkan saat properti/artikel/halaman disimpan/dihapus dan saat settings berubah.
+- Jujur soal dampak: Google Search mengabaikan llms.txt dan tidak ada crawler AI besar yang mendokumentasikan membacanya. File ini indeks kesopanan untuk AI agent, bukan janji ranking.
+
+## IndexNow / _IndexNow_
+
+- Service: [`IndexNowService`](../app/Services/IndexNowService.php) + job [`PingIndexNowJob`](../app/Jobs/PingIndexNowJob.php).
+- Opt-in: isi `INDEXNOW_KEY` di `.env` (buat dengan `openssl rand -hex 16`); aplikasi menyajikan file kepemilikan di `/{key}.txt` secara dinamis dan mem-ping endpoint IndexNow (Bing/Yandex/Naver/dll., bukan Google) setelah properti/artikel disimpan/dihapus. Kunci kosong = fitur mati total. Kegagalan ping tidak menggagalkan simpan data admin.
+
+## Bahasa & hreflang / _Language & hreflang_
+
+- Locale ditentukan `LocaleMiddleware` dari session/default database/geo — **tidak ada URL per bahasa**, jadi hreflang tidak dipasang (akan jadi sinyal palsu). Hreflang baru masuk akal setelah routing URL per bahasa (mis. `/en/...`) dibuat sebagai proyek tersendiri.
 
 ## Redirect / _Redirects_
 
@@ -44,6 +62,7 @@ _SEO architecture for **Artivo CMS**: polymorphic metadata, the `seo` component,
 
 - Service: [`SchemaService`](../app/Services/SchemaService.php) — JSON-LD.
 - Integrasi via [`SeoService`](../app/Services/SeoService.php).
+- Detail properti: `RealEstateListing` selalu; `VacationRental` hanya bila data wajib Google ada (foto, koordinat geo, `max_guests` untuk `containsPlace.occupancy`) dengan `identifier` stabil `property-{id}`. Rating/review tidak pernah dikarang (CMS tidak menyimpannya). Kelayakan tampil vacation-rental Google juga butuh akses Hotel Center/early adopter dan minimal 8 foto.
 
 ## Analytics & Verifikasi (Settings → SEO) / _Analytics & Verification (Settings → SEO)_
 
