@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /**
@@ -43,12 +45,18 @@ class PostUpdateActionService
     public static function commands(): array
     {
         $php = PHP_BINARY ?: 'php';
+        // Resolve to absolute paths: PHP-FPM workers frequently run with a
+        // minimal PATH that lacks composer/npm even when they work in an SSH
+        // login shell, which made these buttons fail with a bare
+        // "command not found" that was previously swallowed.
+        $composer = self::findBinary('composer');
+        $npm = self::findBinary('npm');
 
         return [
-            'composer'  => [['composer', 'install', '--no-dev', '--optimize-autoloader']],
+            'composer'  => [[$composer, 'install', '--no-dev', '--optimize-autoloader', '--no-interaction']],
             // npm ci when the lockfile itself changed, npm install otherwise.
-            'assets_ci' => [['npm', 'ci'], ['npm', 'run', 'build']],
-            'assets'    => [['npm', 'install'], ['npm', 'run', 'build']],
+            'assets_ci' => [[$npm, 'ci'], [$npm, 'run', 'build']],
+            'assets'    => [[$npm, 'install'], [$npm, 'run', 'build']],
             'migrate'   => [[$php, 'artisan', 'migrate', '--force']],
             'caches'    => [
                 [$php, 'artisan', 'optimize:clear'],
@@ -56,6 +64,51 @@ class PostUpdateActionService
                 [$php, 'artisan', 'route:cache'],
             ],
         ];
+    }
+
+    /**
+     * Locate a CLI binary: PATH first, then the usual install locations on
+     * aaPanel / shared hosting where the FPM PATH is minimal. Falls back to
+     * the bare name so the failure message still names the missing tool.
+     */
+    public static function findBinary(string $name): string
+    {
+        $found = (new ExecutableFinder())->find($name);
+        if ($found !== null) {
+            return $found;
+        }
+
+        $candidates = [
+            '/usr/local/bin/'.$name,
+            '/usr/bin/'.$name,
+            '/opt/homebrew/bin/'.$name,
+        ];
+        // aaPanel installs Node under /www/server/nodejs/<version>/bin.
+        foreach (glob('/www/server/nodejs/*/bin/'.$name) ?: [] as $path) {
+            $candidates[] = $path;
+        }
+        foreach ($candidates as $candidate) {
+            if (is_executable($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return $name;
+    }
+
+    /**
+     * Copy-paste terminal commands for running an action manually — shown
+     * when the web process cannot execute it (missing binary, exec disabled,
+     * web-server timeout), instead of a button that always fails.
+     */
+    public function manualInstructions(string $key): string
+    {
+        $lines = ['cd '.base_path()];
+        foreach (self::commands()[$key] ?? [] as $argv) {
+            $lines[] = implode(' ', $argv);
+        }
+
+        return implode("\n", $lines);
     }
 
     /** @return array<int, string> */
@@ -130,11 +183,41 @@ class PostUpdateActionService
 
         $output = '';
 
+        // composer/npm need a writable HOME/cache; FPM workers often have
+        // none. Point them inside storage/ and widen PATH so tools the
+        // binaries shell out to (node, git, unzip) are also found.
+        $env = [
+            'CI' => '1',
+            'HOME' => storage_path('app'),
+            'COMPOSER_HOME' => storage_path('app/composer'),
+            'npm_config_cache' => storage_path('app/npm-cache'),
+            'PATH' => implode(':', array_filter([
+                dirname(self::findBinary('npm')),
+                dirname(self::findBinary('composer')),
+                '/usr/local/bin', '/usr/bin', '/bin',
+                getenv('PATH') ?: '',
+            ])),
+        ];
+
         foreach ($commands as $argv) {
+            if (! str_contains($argv[0], '/') && (new ExecutableFinder())->find($argv[0]) === null) {
+                throw new \RuntimeException(
+                    "Binary '{$argv[0]}' tidak ditemukan di PATH proses web server. "
+                    .'Install dulu di server, atau jalankan perintah manualnya lewat terminal.'
+                );
+            }
+
             // Argument array — no shell involved, nothing interpolated.
-            $process = new Process($argv, base_path(), ['CI' => '1']);
+            $process = new Process($argv, base_path(), $env);
             $process->setTimeout(900);
-            $process->run();
+            try {
+                $process->run();
+            } catch (ProcessTimedOutException) {
+                throw new \RuntimeException(
+                    '$ '.implode(' ', $argv)."\nPerintah melewati batas waktu 900 detik dan dihentikan. "
+                    .'Jalankan lewat terminal server agar tidak terpotong timeout web server.'
+                );
+            }
 
             $output .= '$ ' . implode(' ', $argv) . "\n"
                 . trim($process->getOutput() . "\n" . $process->getErrorOutput()) . "\n\n";

@@ -243,4 +243,45 @@ class GitPostUpdateTest extends TestCase
             ->assertOk()
             ->assertJsonFragment(['success' => true]);
     }
+
+    // =========================================================================
+    // 4. Failure transparency — real output + manual fallback reach the admin
+    // =========================================================================
+
+    public function test_failed_action_returns_real_output_and_manual_instructions(): void
+    {
+        $mock = $this->mock(PostUpdateActionService::class);
+        $mock->shouldReceive('run')
+            ->once()
+            ->with('composer')
+            ->andThrow(new \RuntimeException("$ composer install\nYour requirements could not be resolved"));
+        $mock->shouldReceive('manualInstructions')
+            ->once()
+            ->with('composer')
+            ->andReturn("cd /var/www\ncomposer install");
+
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.settings.post-update', ['action' => 'composer']))
+            ->assertStatus(500)
+            ->assertJsonFragment(['success' => false])
+            ->assertJsonPath('output', fn ($v) => str_contains($v, 'could not be resolved'))
+            ->assertJsonPath('manual_instructions', fn ($v) => str_contains($v, 'composer install'));
+    }
+
+    public function test_manual_instructions_list_the_allowlisted_commands(): void
+    {
+        $svc = new PostUpdateActionService();
+        $text = $svc->manualInstructions('caches');
+
+        $this->assertStringContainsString('artisan optimize:clear', $text);
+        $this->assertStringContainsString('artisan config:cache', $text);
+    }
+
+    public function test_find_binary_falls_back_to_bare_name_when_missing(): void
+    {
+        $this->assertSame(
+            'definitely-not-a-real-binary-xyz',
+            PostUpdateActionService::findBinary('definitely-not-a-real-binary-xyz')
+        );
+    }
 }

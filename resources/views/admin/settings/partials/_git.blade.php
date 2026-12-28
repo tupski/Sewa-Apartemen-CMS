@@ -173,6 +173,16 @@
         <pre class="p-4 text-xs font-mono text-green-400 bg-gray-900 whitespace-pre-wrap overflow-x-auto max-h-64 overflow-y-auto" x-text="pullOutput"></pre>
     </div>
 
+    {{-- Preview only: actions the pending commits WILL need after a pull.
+         No buttons here — running them before the pull cannot clear anything. --}}
+    <div x-show="pendingActions.length > 0 && neededActions.length === 0" x-cloak class="rounded-xl border border-blue-200 bg-blue-50 px-5 py-4">
+        <p class="text-sm text-blue-800">
+            {{ __('Setelah pull berhasil, tindakan berikut akan diperlukan:') }}
+            <span class="font-semibold" x-text="pendingActions.join(', ')"></span>.
+            {{ __('Klik Update / Pull dulu; tombol tindakannya muncul setelah pull selesai.') }}
+        </p>
+    </div>
+
     {{-- ===== POST-UPDATE ACTION BUTTONS ===== --}}
     {{-- Shown only after a pull returns needed_actions. Hidden when empty (nothing changed). --}}
     <div x-show="neededActions.length > 0" x-cloak class="rounded-xl border border-amber-200 bg-amber-50 p-5 space-y-4">
@@ -265,8 +275,17 @@
 
         {{-- Action error --}}
         <div x-show="actionError" x-cloak>
-            <p class="text-xs text-red-600 font-medium" x-text="actionError"></p>
+            <p class="text-xs text-red-600 font-medium whitespace-pre-wrap" x-text="actionError"></p>
         </div>
+        <div x-show="manualInstructions" x-cloak>
+            <p class="text-xs text-amber-800 font-medium mb-1">{{ __('Atau jalankan manual lewat terminal server:') }}</p>
+            <pre class="p-3 text-xs font-mono text-green-400 bg-gray-900 rounded-lg whitespace-pre-wrap overflow-x-auto" x-text="manualInstructions"></pre>
+        </div>
+    </div>
+
+    <div x-show="manualInstructions && neededActions.length === 0" x-cloak class="rounded-xl border border-amber-200 bg-amber-50 px-5 py-4">
+        <p class="text-xs text-amber-800 font-medium mb-1">{{ __('Jalankan manual lewat terminal server:') }}</p>
+        <pre class="p-3 text-xs font-mono text-green-400 bg-gray-900 rounded-lg whitespace-pre-wrap overflow-x-auto" x-text="manualInstructions"></pre>
     </div>
 
     {{-- ===== NO FURTHER ACTION NOTE (shown after a pull that changed nothing relevant) ===== --}}
@@ -652,6 +671,8 @@ function gitVersionControl() {
         outputLabel: '',
         // Populated from the server response after a pull.
         neededActions: [],
+        pendingActions: [],
+        manualInstructions: '',
         // Shown after a pull that changed nothing configuration-relevant.
         showNoActionNote: false,
         // Error from a post-update action.
@@ -706,11 +727,11 @@ function gitVersionControl() {
                 const json = await this.parseJson(res);
                 if (!res.ok) throw new Error(json.error ?? '{{ __('Server error') }}');
                 this.status = json;
-                // If the status endpoint already knows what would be needed (commits
-                // are pending), surface that so the admin can see it before pulling.
-                if (Array.isArray(json.needed_actions) && json.needed_actions.length > 0) {
-                    this.neededActions = json.needed_actions;
-                }
+                // Pending commits only PREVIEW the actions a pull would need.
+                // They must not populate neededActions: that showed runnable
+                // post-update buttons before any pull, and running them could
+                // never clear the banner while HEAD had not moved.
+                this.pendingActions = Array.isArray(json.pending_actions) ? json.pending_actions : [];
                 this.lastChecked = new Date().toLocaleTimeString();
             } catch (e) {
                 this.error = e.message;
@@ -761,7 +782,10 @@ function gitVersionControl() {
                     }
                 });
                 const json = await this.parseJson(res);
-                if (!res.ok || !json.success) throw new Error(json.error ?? '{{ __('Pull failed') }}');
+                if (!res.ok || !json.success) {
+                    this.manualInstructions = json.manual_instructions ?? '';
+                    throw new Error(json.error ?? '{{ __('Pull failed') }}');
+                }
                 this.pullOutput = json.output ?? '';
                 if (window.toast) window.toast('{{ __('Git pull completed successfully') }}', 'success');
                 // Surface post-update actions derived from the changed file list.
@@ -1020,7 +1044,13 @@ function gitVersionControl() {
                     }
                 );
                 const json = await this.parseJson(res);
-                if (!res.ok || !json.success) throw new Error(json.error ?? '{{ __('Action failed') }}');
+                if (!res.ok || !json.success) {
+                    // Show the server's real command output, not just a toast.
+                    this.pullOutput = json.output ?? '';
+                    this.manualInstructions = json.manual_instructions ?? '';
+                    throw new Error(json.error ?? '{{ __('Action failed') }}');
+                }
+                this.manualInstructions = '';
                 this.pullOutput = json.output ?? '';
                 // Remove the completed action from the list.
                 this.neededActions = this.neededActions.filter(a => a !== key);
