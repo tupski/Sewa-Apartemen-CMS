@@ -102,9 +102,8 @@
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet" />
 
-    <!-- Font Awesome 6 (free) — amenity icons; loaded async so CDN slowness doesn't block render -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css"></noscript>
+    <!-- Font Awesome 6 (free) — self-hosted via Vite bundle (resources/css/app.css);
+         CDN webfonts were blocked by CORS on production origins. -->
 
     <!-- Lucide Icons (MIT) — pinned version + defer so the CDN script never
          blocks rendering; createIcons() runs from DOMContentLoaded below. -->

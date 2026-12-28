@@ -1,3 +1,9 @@
+/* Font Awesome 6 Free — self-hosted through the Vite bundle so the webfonts
+   are served from this origin. Loading all.min.css from jsDelivr left the
+   woff2/ttf files blocked by CORS (no Access-Control-Allow-Origin) on
+   production domains, so icons rendered as empty boxes. */
+@import "@fortawesome/fontawesome-free/css/all.min.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
