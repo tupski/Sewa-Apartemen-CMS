@@ -46,8 +46,7 @@
         </a>
         <form action="{{ route('admin.navigations.destroy', $item) }}"
               method="POST"
-              class="inline"
-              onsubmit="return confirm('Are you sure you want to delete this menu item?');">
+              class="inline" data-confirm="Are you sure you want to delete this menu item?">
             @csrf
             @method('DELETE')
             <button type="submit"

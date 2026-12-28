@@ -150,7 +150,7 @@
                                             <i data-lucide="eye" class="w-5 h-5"></i>
                                         </a>
                                         @if($booking->status === 'pending')
-                                            <form action="{{ route('admin.bookings.confirm', $booking) }}" method="POST" class="inline" onsubmit="return confirm('Confirm this booking?');">
+                                            <form action="{{ route('admin.bookings.confirm', $booking) }}" method="POST" class="inline" data-confirm="Confirm this booking?">
                                                 @csrf @method('PATCH')
                                                 <button type="submit"
                                                         class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-green-600 hover:text-green-900 rounded hover:bg-green-50 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2"
@@ -160,7 +160,7 @@
                                             </form>
                                         @endif
                                         @if($booking->status === 'confirmed')
-                                            <form action="{{ route('admin.bookings.complete', $booking) }}" method="POST" class="inline" onsubmit="return confirm('Mark as completed?');">
+                                            <form action="{{ route('admin.bookings.complete', $booking) }}" method="POST" class="inline" data-confirm="Mark as completed?">
                                                 @csrf @method('PATCH')
                                                 <button type="submit"
                                                         class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-green-600 hover:text-green-900 rounded hover:bg-green-50 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2"
@@ -170,7 +170,7 @@
                                             </form>
                                         @endif
                                         @if($booking->status !== 'cancelled' && $booking->status !== 'completed')
-                                            <form action="{{ route('admin.bookings.cancel', $booking) }}" method="POST" class="inline" onsubmit="return confirm('Cancel this booking?');">
+                                            <form action="{{ route('admin.bookings.cancel', $booking) }}" method="POST" class="inline" data-confirm="Cancel this booking?">
                                                 @csrf @method('PATCH')
                                                 <button type="submit"
                                                         class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-red-600 hover:text-red-900 rounded hover:bg-red-50 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"

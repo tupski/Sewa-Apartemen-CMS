@@ -78,8 +78,7 @@
                             {{ $rate->fetched_at ? $rate->fetched_at->diffForHumans() : $rate->updated_at->diffForHumans() }}
                         </td>
                         <td class="px-5 py-3 text-right">
-                            <form method="POST" action="{{ route('admin.currency-rates.destroy', $rate) }}"
-                                  onsubmit="return confirm('Hapus rate {{ $rate->to_currency }}?')" class="inline">
+                            <form method="POST" action="{{ route('admin.currency-rates.destroy', $rate) }}" data-confirm="Hapus rate {{ $rate->to_currency }}?" class="inline">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="text-xs text-red-500 hover:text-red-700">Hapus</button>
                             </form>

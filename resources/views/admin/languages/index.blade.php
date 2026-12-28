@@ -76,8 +76,7 @@
                                 Edit
                             </a>
                             @if(!$lang->is_default)
-                            <form method="POST" action="{{ route('admin.languages.destroy', $lang) }}"
-                                  onsubmit="return confirm('Hapus bahasa {{ $lang->name }}?')">
+                            <form method="POST" action="{{ route('admin.languages.destroy', $lang) }}" data-confirm="Hapus bahasa {{ $lang->name }}?">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="text-xs px-3 py-1.5 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition">Hapus</button>
                             </form>

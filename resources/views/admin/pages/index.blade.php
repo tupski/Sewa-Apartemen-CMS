@@ -129,8 +129,7 @@
                                         </a>
                                         <form action="{{ route('admin.pages.destroy', $page) }}"
                                               method="POST"
-                                              class="inline"
-                                              onsubmit="return confirm('Are you sure you want to delete this page?');">
+                                              class="inline" data-confirm="Are you sure you want to delete this page?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit"

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\CurrencyRateController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\GlobalSearchController;
 use App\Http\Controllers\Admin\LanguageController;
 use App\Http\Controllers\Admin\SlugSettingsController;
 use App\Http\Controllers\Admin\UserController;
@@ -99,6 +100,9 @@ Route::post('/'.slug('slug_booking_status', 'booking/status').'/validate-voucher
 // The admin path prefix is configurable via admin "Slug & Path" (admin_prefix setting)
 Route::middleware(['auth', 'verified', 'admin'])->prefix(slug('admin_prefix', 'admin'))->name('admin.')->group(function () {
 
+    // Pencarian global admin (Ctrl+K)
+    Route::get('global-search', GlobalSearchController::class)->name('global-search')->middleware('throttle:60,1');
+
     // Dashboard Calendar (AJAX for modal)
     Route::get('dashboard/calendar', [DashboardController::class, 'calendar'])->name('dashboard.calendar');
 
@@ -140,8 +144,6 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix(slug('admin_prefix', 'a
     // Post-update actions. {action} is only an allowlist KEY — the argv arrays are
     // hardcoded in PostUpdateActionService; unknown keys are rejected with 422.
     Route::post('settings/post-update/{action}', [SettingsController::class, 'gitPostUpdate'])->name('settings.post-update');
-    // Polled by the dashboard while a detached post-update job runs.
-    Route::get('settings/post-update-status', [SettingsController::class, 'gitPostUpdateStatus'])->name('settings.post-update-status');
 
     // Version Control — remote info, commit history, rollback, return-to-branch,
     // DB backup. All state-changing routes are POST; the SHA is validated

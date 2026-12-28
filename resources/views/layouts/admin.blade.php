@@ -320,6 +320,8 @@
                     @endphp
 
                     <div class="flex items-center space-x-3">
+                        @include('admin.partials.global-search')
+
                         <!-- View Website button -->
                         <a href="{{ url('/') }}" target="_blank" rel="noopener"
                            class="p-2 rounded-md text-gray-500 hover:text-gray-700 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:text-gray-300 dark:hover:text-white dark:hover:bg-gray-800 transition"
@@ -496,6 +498,8 @@
                 @yield('content')
             </main>
 
+            @include('admin.partials.confirm-dialog')
+
             <!-- ─── Toast Notification Container (Task 2) ──────────────────────── -->
             <div id="toast-container"
                  x-data="toastManager()"
@@ -566,6 +570,9 @@
                         @endif
                         @if(session('info'))
                             this.$nextTick(() => this.add(@json(session('info')), 'info'));
+                        @endif
+                        @if($errors->any() && !session('error'))
+                            this.$nextTick(() => this.add(@json($errors->first()), 'error'));
                         @endif
                     },
                     add(message, type = 'info') {

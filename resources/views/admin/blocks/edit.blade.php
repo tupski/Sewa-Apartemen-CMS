@@ -31,8 +31,7 @@
                 <!-- Delete Button -->
                 <form action="{{ route('admin.blocks.destroy', $block) }}"
                       method="POST"
-                      class="inline"
-                      onsubmit="return confirm('Are you sure you want to delete this block? This action cannot be undone.');">
+                      class="inline" data-confirm="Are you sure you want to delete this block? This action cannot be undone.">
                     @csrf
                     @method('DELETE')
                     <button type="submit"

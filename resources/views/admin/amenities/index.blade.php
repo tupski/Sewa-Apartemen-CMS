@@ -143,8 +143,7 @@
                                         </a>
                                         <form action="{{ route('admin.amenities.destroy', $amenity) }}"
                                               method="POST"
-                                              class="inline"
-                                              onsubmit="return confirm('Are you sure you want to delete this amenity?');">
+                                              class="inline" data-confirm="Are you sure you want to delete this amenity?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit"

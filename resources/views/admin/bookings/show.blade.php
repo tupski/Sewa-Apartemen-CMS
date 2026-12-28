@@ -198,7 +198,7 @@
                         </form>
                         <form action="{{ route('admin.bookings.cancel', $booking) }}" method="POST" class="space-y-3">
                             @csrf @method('PATCH')
-                            <button type="submit" onclick="return confirm('Cancel this booking?');" class="w-full py-3 px-4 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition flex items-center justify-center">
+                            <button type="submit" data-confirm="Cancel this booking?" class="w-full py-3 px-4 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition flex items-center justify-center">
                                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                 Cancel Booking
                             </button>
@@ -206,14 +206,14 @@
                     @elseif($booking->status === 'confirmed')
                         <form action="{{ route('admin.bookings.complete', $booking) }}" method="POST" class="space-y-3">
                             @csrf @method('PATCH')
-                            <button type="submit" onclick="return confirm('Mark as completed?');" class="w-full py-3 px-4 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition flex items-center justify-center">
+                            <button type="submit" data-confirm="Mark as completed?" class="w-full py-3 px-4 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition flex items-center justify-center">
                                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                                 Complete Booking
                             </button>
                         </form>
                         <form action="{{ route('admin.bookings.cancel', $booking) }}" method="POST" class="space-y-3">
                             @csrf @method('PATCH')
-                            <button type="submit" onclick="return confirm('Cancel this booking?');" class="w-full py-3 px-4 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition flex items-center justify-center">
+                            <button type="submit" data-confirm="Cancel this booking?" class="w-full py-3 px-4 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition flex items-center justify-center">
                                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                 Cancel Booking
                             </button>

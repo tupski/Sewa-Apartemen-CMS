@@ -79,8 +79,7 @@
         @endif
 
         <div class="mt-6 pt-6 border-t border-gray-200 flex items-center justify-end">
-            <form action="{{ route('admin.pages.destroy', $page) }}" method="POST"
-                  onsubmit="return confirm('Are you sure you want to delete this page?');">
+            <form action="{{ route('admin.pages.destroy', $page) }}" method="POST" data-confirm="Are you sure you want to delete this page?">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="inline-flex items-center px-4 py-2 bg-red-600 text-white font-medium rounded-md hover:bg-red-700 transition">
