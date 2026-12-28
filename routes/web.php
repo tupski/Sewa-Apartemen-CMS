@@ -73,8 +73,10 @@ Route::post('/kontak', [ContactController::class, 'store'])->name('contact.store
 Route::get('/promosi', [PromotionController::class, 'index'])->name('promotions');
 
 // Public CMS Pages (legacy /pages/{slug} path kept for backward compatibility;
-// the catch-all /{slug} route is registered at the bottom of this file)
-Route::get('/pages/{page:slug}', [PageController::class, 'publicShow'])->name('pages.show');
+// the catch-all /{slug} route is registered at the bottom of this file and owns
+// the canonical 'pages.show' name, so generated URLs stay /{slug}. The legacy
+// route must keep a different name: duplicate route names break route:cache.)
+Route::get('/pages/{page:slug}', [PageController::class, 'publicShow'])->name('pages.legacy');
 
 Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified', 'admin'])
