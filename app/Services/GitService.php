@@ -34,8 +34,13 @@ class GitService
 
     /**
      * Branch candidates tried in order when detecting the default branch.
+     * Updates always target 'main' when it exists on the remote; 'master'
+     * is only a legacy fallback for repos that never renamed.
      */
     private const DEFAULT_BRANCH_CANDIDATES = ['main', 'master'];
+
+    /** Default update target branch. */
+    public const DEFAULT_BRANCH = 'main';
 
     /**
      * Field delimiter for git log output: \x1f (unit separator).
@@ -90,6 +95,91 @@ class GitService
         }
 
         return trim($process->getOutput());
+    }
+
+    /**
+     * Branch names that exist on the remote (origin), short form, default
+     * branch first then alphabetical. Excludes the origin/HEAD pointer.
+     *
+     * @return array<int, string>
+     */
+    public function remoteBranches(string $cwd): array
+    {
+        $raw = $this->runGit(
+            ['for-each-ref', '--format=%(refname)', 'refs/remotes/origin'],
+            $cwd
+        );
+
+        $branches = [];
+        foreach (array_filter(array_map('trim', explode("\n", $raw))) as $ref) {
+            $name = preg_replace('#^refs/remotes/origin/#', '', $ref) ?? $ref;
+            if ($name !== '' && $name !== 'HEAD') {
+                $branches[] = $name;
+            }
+        }
+
+        $branches = array_values(array_unique($branches));
+        sort($branches, SORT_STRING);
+
+        // Default branch first so the Advanced dropdown reads naturally.
+        $default = $this->defaultTargetBranch($cwd, $branches);
+        if (in_array($default, $branches, true)) {
+            $branches = array_merge(
+                [$default],
+                array_values(array_diff($branches, [$default]))
+            );
+        }
+
+        return $branches;
+    }
+
+    /**
+     * The branch updates target when the admin does not choose one:
+     * 'main' whenever it exists on the remote, else the legacy 'master',
+     * else 'main' (the status/pull will then fail loudly, not silently
+     * target some other branch).
+     *
+     * @param  array<int, string>|null  $branches  pre-fetched remoteBranches()
+     */
+    public function defaultTargetBranch(string $cwd, ?array $branches = null): string
+    {
+        $branches ??= $this->remoteBranches($cwd);
+
+        foreach (self::DEFAULT_BRANCH_CANDIDATES as $candidate) {
+            if (in_array($candidate, $branches, true)) {
+                return $candidate;
+            }
+        }
+
+        return self::DEFAULT_BRANCH;
+    }
+
+    /**
+     * Resolve a client-supplied target branch. Null/empty means the default
+     * (main). Anything else must be a branch that actually exists on the
+     * remote — free-form input is rejected (null) so no crafted value can
+     * reach a git argument, even though arguments are never shell strings.
+     */
+    public function resolveTargetBranch(?string $requested, string $cwd): ?string
+    {
+        $branches = $this->remoteBranches($cwd);
+
+        if ($requested === null || trim($requested) === '') {
+            return $this->defaultTargetBranch($cwd, $branches);
+        }
+
+        $requested = trim($requested);
+
+        // Cheap shape gate first (no leading dash/slash, no "..", no spaces),
+        // then the authoritative check: it must exist on the remote.
+        if (! preg_match('#^[A-Za-z0-9][A-Za-z0-9._/-]*$#', $requested)
+            || str_contains($requested, '..')
+            || str_ends_with($requested, '/')
+            || str_ends_with($requested, '.lock')) {
+            return null;
+        }
+
+        return in_array($requested, $branches, true) ? $requested : null;
     }
 
     /**
@@ -503,7 +593,10 @@ class GitService
             ]);
         }
 
-        $branch = $abbrevRef;
+        // Updates always target the default branch (main) — even when the
+        // deploy is temporarily on another branch via the Advanced selector,
+        // the badge must report what main would bring.
+        $branch = self::DEFAULT_BRANCH;
 
         // Step 1: fetch from origin (network call — runs only in the scheduler/command).
         // GIT_TERMINAL_PROMPT=0 makes it fail-fast when credentials are absent.
@@ -519,16 +612,9 @@ class GitService
             ]);
         }
 
-        // Step 2: resolve the upstream tracking ref.
-        $upstream = trim($this->runGit(
-            ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'],
-            $cwd
-        ));
-
-        // If there is no upstream configured, fall back to origin/<branch>.
-        if ($upstream === '') {
-            $upstream = 'origin/'.$branch;
-        }
+        // Step 2: upstream is the default branch on the remote, with the
+        // legacy master fallback only when main does not exist there.
+        $upstream = 'origin/'.$this->defaultTargetBranch($cwd);
 
         // Verify the upstream ref actually exists (e.g. brand new branch not yet pushed).
         $upstreamHash = trim($this->runGit(['rev-parse', '--verify', $upstream], $cwd));

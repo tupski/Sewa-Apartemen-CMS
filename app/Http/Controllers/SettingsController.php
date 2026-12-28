@@ -593,24 +593,37 @@ class SettingsController extends Controller
      * GET /admin/settings/git-status
      * Returns current branch, commit hash, commit message, commits_behind, upcoming_commits.
      */
-    public function gitStatus()
+    public function gitStatus(Request $request)
     {
         try {
             $cwd = base_path();
+
+            // Target branch: main by default; the Advanced selector may pick
+            // another branch, but only one that exists on the remote.
+            $branches = $this->gitService->remoteBranches($cwd);
+            $defaultBranch = $this->gitService->defaultTargetBranch($cwd, $branches);
+            $targetBranch = $this->gitService->resolveTargetBranch(
+                $request->query('branch'),
+                $cwd
+            );
+            if ($targetBranch === null) {
+                return response()->json([
+                    'success' => false,
+                    'error' => __('Branch tidak ditemukan di remote. Pilih branch dari daftar Advanced.'),
+                    'branches' => $branches,
+                    'default_branch' => $defaultBranch,
+                ], 422);
+            }
 
             $branch = $this->runGit(['rev-parse', '--abbrev-ref', 'HEAD'], $cwd);
             $currentCommit = $this->runGit(['rev-parse', 'HEAD'], $cwd);
             $currentMessage = $this->runGit(['log', '-1', '--pretty=%s'], $cwd);
 
-            // Count commits behind origin/main (or origin/master).
+            // Count commits behind the target branch on the remote.
             // $remoteBranch is always passed as a discrete process argument — never
             // interpolated into a shell string (SEC-03).
-            $remoteBranch = 'origin/main';
+            $remoteBranch = 'origin/'.$targetBranch;
             $countBehind = (int) $this->runGit(['rev-list', '--count', 'HEAD..'.$remoteBranch], $cwd);
-            if ($countBehind === 0 && $this->runGit(['rev-parse', '--verify', $remoteBranch], $cwd) === '') {
-                $remoteBranch = 'origin/master';
-                $countBehind = (int) $this->runGit(['rev-list', '--count', 'HEAD..'.$remoteBranch], $cwd);
-            }
 
             // Upcoming commit list
             $logRaw = $this->runGit(['log', 'HEAD..'.$remoteBranch, '--oneline'], $cwd);
@@ -625,6 +638,10 @@ class SettingsController extends Controller
 
             return response()->json([
                 'branch' => trim($branch),
+                'target_branch' => $targetBranch,
+                'default_branch' => $defaultBranch,
+                'is_default_branch' => $targetBranch === $defaultBranch,
+                'branches' => $branches,
                 'current_commit' => trim($currentCommit),
                 'current_message' => trim($currentMessage),
                 'commits_behind' => $countBehind,
@@ -650,9 +667,12 @@ class SettingsController extends Controller
 
     /**
      * POST /admin/settings/git-pull
-     * Runs `git pull origin main` (falls back to master). Returns JSON { success, output }.
+     * Pulls the target branch (main by default; Advanced may select another
+     * existing remote branch). Checks out the target first so the deploy
+     * actually runs that branch, then `git pull --ff-only origin <branch>`.
+     * Returns JSON { success, output, branch, needed_actions }.
      */
-    public function gitPull()
+    public function gitPull(Request $request)
     {
         try {
             $cwd = base_path();
@@ -672,18 +692,55 @@ class SettingsController extends Controller
                 return response()->json([
                     'success' => false,
                     'error' => __('Pull dibatalkan: ada perubahan lokal yang belum di-commit di server, git menolak menimpanya. Commit, stash, atau kembalikan file berikut, lalu coba lagi:')."\n".implode("\n", array_slice($dirty, 0, 20)),
-                    'manual_instructions' => "cd ".base_path()."\ngit status\ngit stash push -m backup-sebelum-pull   # atau: git checkout -- <file>\ngit pull --ff-only origin main",
+                    'manual_instructions' => 'cd '.base_path()."\ngit status\ngit stash push -m backup-sebelum-pull   # atau: git checkout -- <file>\ngit checkout main\ngit pull --ff-only origin main",
                 ], 409);
+            }
+
+            // Refresh remote refs first so branch validation sees branches
+            // created since the last fetch, then validate the requested
+            // target (default main) against branches that really exist.
+            $this->runGit(['fetch', 'origin'], $cwd, true, true);
+            $targetBranch = $this->gitService->resolveTargetBranch(
+                $request->input('branch'),
+                $cwd
+            );
+            if ($targetBranch === null) {
+                return response()->json([
+                    'success' => false,
+                    'error' => __('Branch tidak ditemukan di remote. Pilih branch dari daftar Advanced.'),
+                    'branches' => $this->gitService->remoteBranches($cwd),
+                ], 422);
+            }
+
+            // Switch to the target branch when needed (creating a local
+            // tracking branch the first time), so an Advanced selection
+            // really deploys that branch and a plain Update returns to main.
+            $currentBranch = trim($this->runGit(['rev-parse', '--abbrev-ref', 'HEAD'], $cwd));
+            $checkoutOutput = '';
+            if ($currentBranch !== $targetBranch) {
+                $localExists = $this->runGit(
+                    ['rev-parse', '--verify', 'refs/heads/'.$targetBranch],
+                    $cwd
+                ) !== '';
+                $checkoutOutput = $localExists
+                    ? $this->runGit(['checkout', $targetBranch], $cwd, true, true)
+                    : $this->runGit(
+                        ['checkout', '-b', $targetBranch, '--track', 'origin/'.$targetBranch],
+                        $cwd,
+                        true,
+                        true
+                    );
             }
 
             // --ff-only: never open a merge editor / create a merge commit
             // from a web request; divergence fails loudly instead of hanging.
-            $output = $this->runGit(['pull', '--ff-only', 'origin', 'main'], $cwd, true, true);
+            $output = $this->runGit(['pull', '--ff-only', 'origin', $targetBranch], $cwd, true, true);
             $after = trim($this->runGit(['rev-parse', 'HEAD'], $cwd));
 
             return response()->json([
                 'success' => true,
-                'output' => trim($output),
+                'branch' => $targetBranch,
+                'output' => trim($checkoutOutput."\n".$output),
                 // Derived from the files the pull actually changed, so the UI can
                 // show ONLY the post-update buttons that are required.
                 'needed_actions' => $before === $after

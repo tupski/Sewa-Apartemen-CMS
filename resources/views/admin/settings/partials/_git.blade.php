@@ -111,59 +111,6 @@
         </div>
     </div>
 
-    {{-- ===== ON-DEMAND UPDATE CHECK ===== --}}
-    {{-- Admin can trigger a fresh check without waiting for 01:00 WIB scheduler. --}}
-    <div
-        x-data="{
-            checking: false,
-            checkMsg: '',
-            checkError: '',
-            async triggerCheck() {
-                this.checking = true;
-                this.checkMsg = '';
-                this.checkError = '';
-                try {
-                    const res = await fetch('{{ route('admin.settings.git-check-updates') }}', {
-                        method: 'POST',
-                        headers: {
-                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
-                            'Accept': 'application/json',
-                        },
-                    });
-                    const data = await res.json();
-                    if (data.success) {
-                        this.checkMsg = data.message;
-                        // Reload git status panel so it reflects the fresh check
-                        this.\$dispatch('git-update-checked');
-                    } else {
-                        this.checkError = data.error || '{{ __('git.check_updates_failed') }}';
-                    }
-                } catch (e) {
-                    this.checkError = '{{ __('git.check_updates_failed') }}';
-                } finally {
-                    this.checking = false;
-                }
-            }
-        }"
-        class="flex flex-col sm:flex-row sm:items-center gap-3"
-        >
-        <button
-            type="button"
-            @click="triggerCheck()"
-            :disabled="checking"
-            class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-blue-500"
-            aria-label="{{ __('git.check_now_aria') }}"
-        >
-            <svg class="w-4 h-4" :class="checking ? 'animate-spin' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-            </svg>
-            <span x-text="checking ? '{{ __('git.checking') }}' : '{{ __('git.check_now_label') }}'"></span>
-        </button>
-
-        <p x-show="checkMsg !== ''" class="text-sm text-green-700 font-medium" x-text="checkMsg" x-cloak></p>
-        <p x-show="checkError !== ''" class="text-sm text-red-600" x-text="checkError" x-cloak></p>
-    </div>
-
     {{-- ===== PULL OUTPUT (reused as the single terminal output panel) ===== --}}
     <div x-show="pullOutput" x-cloak class="rounded-xl border border-gray-200 overflow-hidden">
         <div class="px-4 py-2.5 bg-gray-800 flex items-center justify-between">
@@ -316,17 +263,58 @@
         <button
             type="button"
             @click="pullUpdates()"
-            :disabled="pulling || fetching || runningAction !== null || (status && status.commits_behind === 0)"
+            :disabled="pulling || fetching || runningAction !== null || (status && status.commits_behind === 0 && status.branch === targetBranch)"
             class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-green-600 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm"
         >
             <svg class="w-4 h-4" :class="pulling ? 'animate-spin' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/>
             </svg>
-            <span x-text="pulling ? '{{ __('Pulling…') }}' : '{{ __('Update / Pull') }}'"></span>
+            <span x-text="pulling ? '{{ __('Pulling…') }}' : '{{ __('Update / Pull') }} (' + targetBranch + ')'"></span>
         </button>
 
         {{-- Last refreshed --}}
         <span class="text-xs text-gray-400 ml-auto" x-show="lastChecked" x-text="'{{ __('Last checked') }}: ' + lastChecked" x-cloak></span>
+    </div>
+
+    {{-- ===== ADVANCED: TARGET BRANCH ===== --}}
+    {{-- Updates always target main; choosing another branch is an explicit
+         Advanced action with a clear warning. Options come from the remote
+         branch list in the status response and are re-validated server-side. --}}
+    <div class="rounded-xl border border-gray-200 bg-white overflow-hidden">
+        <button
+            type="button"
+            @click="advancedOpen = !advancedOpen"
+            :aria-expanded="advancedOpen"
+            class="w-full flex items-center justify-between px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
+        >
+            <span>{{ __('Advanced') }}</span>
+            <svg class="w-4 h-4 text-gray-400 transition-transform" :class="advancedOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </button>
+        <div x-show="advancedOpen" x-cloak class="border-t border-gray-200 px-5 py-4 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                <label for="git-target-branch" class="text-sm font-medium text-gray-700">{{ __('Branch tujuan update') }}</label>
+                <select
+                    id="git-target-branch"
+                    x-model="targetBranch"
+                    @change="loadStatus()"
+                    :disabled="loading || pulling || fetching || runningAction !== null"
+                    class="rounded-lg border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500 disabled:opacity-50"
+                >
+                    <template x-for="branch in branches" :key="branch">
+                        <option :value="branch" x-text="branch + (branch === defaultBranch ? ' ({{ __('default') }})' : '')"></option>
+                    </template>
+                </select>
+                <span class="text-xs text-gray-500">{{ __('Update selalu ke main kecuali branch lain dipilih di sini.') }}</span>
+            </div>
+            <div x-show="targetBranch !== defaultBranch" x-cloak class="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
+                <span class="font-semibold">{{ __('Peringatan:') }}</span>
+                {{ __('Update akan diarahkan ke branch') }}
+                <code class="font-mono text-xs bg-white border border-amber-200 px-1.5 py-0.5 rounded" x-text="targetBranch"></code>,
+                {{ __('bukan main. Kode yang berjalan di server akan berpindah ke branch tersebut. Pilih main lagi untuk kembali.') }}
+            </div>
+        </div>
     </div>
 
     {{-- ===== REMOTE ORIGIN INFO ===== --}}
@@ -678,6 +666,11 @@ function gitVersionControl() {
         // Error from a post-update action.
         actionError: '',
         lastChecked: '',
+        // Advanced target branch: main unless explicitly changed.
+        advancedOpen: false,
+        targetBranch: 'main',
+        defaultBranch: 'main',
+        branches: ['main'],
 
         // Remote origin info (loaded from git-remote-info).
         remote: null,
@@ -731,12 +724,15 @@ function gitVersionControl() {
             this.loading = true;
             this.error = null;
             try {
-                const res = await fetch('{{ route('admin.settings.git-status') }}', {
+                const res = await fetch('{{ route('admin.settings.git-status') }}?branch=' + encodeURIComponent(this.targetBranch), {
                     headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
                 });
                 const json = await this.parseJson(res);
                 if (!res.ok) throw new Error(json.error ?? '{{ __('Server error') }}');
                 this.status = json;
+                if (Array.isArray(json.branches) && json.branches.length > 0) this.branches = json.branches;
+                if (json.default_branch) this.defaultBranch = json.default_branch;
+                if (json.target_branch) this.targetBranch = json.target_branch;
                 // Pending commits only PREVIEW the actions a pull would need.
                 // They must not populate neededActions: that showed runnable
                 // post-update buttons before any pull, and running them could
@@ -766,6 +762,8 @@ function gitVersionControl() {
                 if (!res.ok || !json.success) throw new Error(json.error ?? '{{ __('Fetch failed') }}');
                 if (window.toast) window.toast('{{ __('Remote fetched successfully') }}', 'success');
                 await this.loadStatus();
+                await this.loadRemote();
+                await this.loadCommits();
             } catch (e) {
                 this.error = e.message;
                 if (window.toast) window.toast(e.message, 'error');
@@ -787,9 +785,11 @@ function gitVersionControl() {
                     method: 'POST',
                     headers: {
                         'Accept': 'application/json',
+                        'Content-Type': 'application/json',
                         'X-Requested-With': 'XMLHttpRequest',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    }
+                    },
+                    body: JSON.stringify({ branch: this.targetBranch })
                 });
                 const json = await this.parseJson(res);
                 if (!res.ok || !json.success) {
@@ -804,7 +804,11 @@ function gitVersionControl() {
                 if (actions.length === 0) {
                     this.showNoActionNote = true;
                 }
+                // Refresh status, remote info AND commit history: without the
+                // history reload the HEAD badge stayed on the pre-pull commit.
                 await this.loadStatus();
+                await this.loadRemote();
+                await this.loadCommits();
             } catch (e) {
                 this.error = e.message;
                 if (window.toast) window.toast(e.message, 'error');
