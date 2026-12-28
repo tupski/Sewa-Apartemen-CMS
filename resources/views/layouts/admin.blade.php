@@ -32,9 +32,8 @@
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
 
-    <!-- Font Awesome 6 (free) — loaded async so CDN slowness doesn't block render -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css"></noscript>
+    <!-- Font Awesome 6 (free) — self-hosted via Vite bundle (resources/css/app.css);
+         CDN webfonts were blocked by CORS on production origins. -->
 
     <!-- Lucide Icons (MIT) — pinned version + defer (non-blocking) -->
     <script src="https://unpkg.com/lucide@1.42.0/dist/umd/lucide.min.js" defer></script>
