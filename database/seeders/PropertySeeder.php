@@ -20,8 +20,11 @@ class PropertySeeder extends Seeder
         // Ambil semua media yang tersedia untuk di-rotate
         $allMediaIds = Media::pluck('id')->toArray();
         if (empty($allMediaIds)) {
-            $this->command->warn('Tidak ada media di database. PropertySeeder melewati foto.');
-            $allMediaIds = [1]; // fallback agar tidak error
+            // Fresh install (migrate --seed on an empty database): there is
+            // no media to rotate yet. Skip photos entirely instead of
+            // pointing featured_image_id / property_photos at a media id
+            // that does not exist, which violates the foreign keys.
+            $this->command?->warn('Tidak ada media di database. PropertySeeder melewati foto.');
         }
 
         $properties = $this->propertyData();

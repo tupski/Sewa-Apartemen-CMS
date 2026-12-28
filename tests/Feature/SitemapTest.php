@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Property;
-use App\Models\Unit;
 use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;

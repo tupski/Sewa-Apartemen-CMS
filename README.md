@@ -68,8 +68,8 @@ composer dev
 
 ### Default Admin (setelah seeding)
 
-- Email: `admin@admin.com`
-- Password: `password`
+- Email: `admin@sewaapartemen.com`
+- Password: `password` — **ganti segera setelah login pertama** / _change immediately after first login_
 
 ## Dokumentasi / _Documentation_
 
