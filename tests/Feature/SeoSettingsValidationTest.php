@@ -76,9 +76,9 @@ class SeoSettingsValidationTest extends TestCase
         $this->assertSame($gtmId, SettingsService::get('google_tag_manager_id'));
     }
 
-    public function test_invalid_gtm_container_id_is_rejected_with_readable_message(): void
+    public function test_unrecognised_gtm_value_is_rejected_with_readable_message(): void
     {
-        $response = $this->postSeo(['google_tag_manager_id' => 'G-ABC1234567']);
+        $response = $this->postSeo(['google_tag_manager_id' => 'BUKAN-ID-123']);
 
         $response->assertSessionHasErrors('google_tag_manager_id');
 
@@ -87,6 +87,80 @@ class SeoSettingsValidationTest extends TestCase
         $this->assertStringNotContainsString('validation.regex', $message);
         $this->assertStringNotContainsString('settings.validation_', $message);
         $this->assertStringContainsString('GTM-', $message);
+    }
+
+    // ============ Misplaced Google ID in the GTM field (reported) ============
+    // A GA4 ID stored in the GTM field blocked every SEO save. Recognised
+    // IDs are now relocated to their own field with a notice instead.
+
+    public function test_ga4_id_in_gtm_field_moves_to_analytics_field_when_empty(): void
+    {
+        $response = $this->postSeo([
+            'google_analytics_id' => '',
+            'google_tag_manager_id' => 'G-ABC1234567',
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $response->assertSessionHas('warning');
+
+        SettingsService::clearCache();
+        $this->assertSame('G-ABC1234567', SettingsService::get('google_analytics_id'));
+        $this->assertEmpty(SettingsService::get('google_tag_manager_id'));
+    }
+
+    public function test_same_ga4_id_in_both_fields_clears_gtm_field(): void
+    {
+        $response = $this->postSeo([
+            'google_analytics_id' => 'G-ABC1234567',
+            'google_tag_manager_id' => 'G-ABC1234567',
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $response->assertSessionHas('warning');
+
+        SettingsService::clearCache();
+        $this->assertSame('G-ABC1234567', SettingsService::get('google_analytics_id'));
+        $this->assertEmpty(SettingsService::get('google_tag_manager_id'));
+    }
+
+    public function test_different_ga4_id_in_analytics_field_is_a_conflict_not_overwritten(): void
+    {
+        $response = $this->postSeo([
+            'google_analytics_id' => 'G-XYZ9876543',
+            'google_tag_manager_id' => 'G-ABC1234567',
+        ]);
+
+        $response->assertSessionHasErrors('google_tag_manager_id');
+        $this->assertStringContainsString('G-XYZ9876543', session('errors')->first('google_tag_manager_id'));
+
+        SettingsService::clearCache();
+        $this->assertEmpty(SettingsService::get('google_analytics_id'));
+        $this->assertEmpty(SettingsService::get('google_tag_manager_id'));
+    }
+
+    public function test_ua_id_in_gtm_field_moves_to_legacy_field(): void
+    {
+        $response = $this->postSeo([
+            'google_analytics' => '',
+            'google_tag_manager_id' => 'UA-123456-1',
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $response->assertSessionHas('warning');
+
+        SettingsService::clearCache();
+        $this->assertSame('UA-123456-1', SettingsService::get('google_analytics'));
+        $this->assertEmpty(SettingsService::get('google_tag_manager_id'));
+    }
+
+    public function test_toast_manager_init_is_not_called_twice(): void
+    {
+        // Alpine auto-calls init(); an explicit x-init="init()" doubled
+        // every flash toast. Pin the single-init + dedupe contract.
+        $layout = file_get_contents(resource_path('views/layouts/admin.blade.php'));
+        $toast = substr($layout, strpos($layout, 'toast-container'), 400);
+        $this->assertStringNotContainsString('x-init="init()"', $toast);
+        $this->assertStringContainsString('t.message === message', $layout);
     }
 
     public function test_gtm_container_id_rejects_script_injection_payload(): void

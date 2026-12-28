@@ -449,6 +449,22 @@ class SettingsController extends Controller
         }
 
         try {
+            // A GA4/Google-tag/Ads/UA ID pasted into the GTM field used to
+            // block every SEO save with a validation error, even when the
+            // value was stored long ago. Relocate recognised IDs to their
+            // own field instead of punishing the admin for a stale value.
+            $relocationNotice = null;
+            if ($group === 'seo') {
+                [$relocationNotice, $relocationConflict] = $this->relocateMisplacedAnalyticsId($request);
+                if ($relocationConflict !== null) {
+                    return redirect()
+                        ->back()
+                        ->withErrors(['google_tag_manager_id' => $relocationConflict])
+                        ->withInput()
+                        ->with('active_group', $group);
+                }
+            }
+
             $rules = $this->groupRules[$group] ?? [];
             // Merge runtime-dependent rules (e.g. the map style allowlist).
             foreach ($this->dynamicGroupRules()[$group] ?? [] as $field => $extraRules) {
@@ -531,9 +547,14 @@ class SettingsController extends Controller
                 $this->settingsService->set($key, $value, $this->determineSettingGroup($key));
             }
 
-            return redirect()
+            $redirect = redirect()
                 ->route('admin.settings.index', ['group' => $group])
                 ->with('success', 'Pengaturan berhasil disimpan.');
+            if ($relocationNotice !== null) {
+                $redirect->with('warning', $relocationNotice);
+            }
+
+            return $redirect;
 
         } catch (\Exception $e) {
             Log::error('Failed to update settings', [
@@ -548,6 +569,56 @@ class SettingsController extends Controller
                 ->withInput()
                 ->with('error', 'Gagal menyimpan pengaturan. Periksa log aplikasi untuk detail.');
         }
+    }
+
+    /**
+     * Move a recognised non-GTM Google ID out of the GTM field.
+     *
+     * G-/GT-/AW- belong in google_analytics_id, UA- in the legacy
+     * google_analytics field. Empty target: move. Same ID already there:
+     * just clear the GTM field. Different ID there: conflict — never
+     * overwrite, report instead. Unrecognised values are left alone so
+     * normal validation rejects them as before.
+     *
+     * @return array{0: ?string, 1: ?string} [notice, conflict]
+     */
+    protected function relocateMisplacedAnalyticsId(Request $request): array
+    {
+        $gtm = trim((string) $request->input('google_tag_manager_id', ''));
+        if ($gtm === '' || preg_match('/^GTM-[A-Z0-9]{4,12}$/i', $gtm)) {
+            return [null, null];
+        }
+
+        $target = match (true) {
+            (bool) preg_match('/^(?:G|GT|AW)-[A-Z0-9]{4,15}$/i', $gtm) => 'google_analytics_id',
+            (bool) preg_match('/^UA-\d+-\d+$/i', $gtm) => 'google_analytics',
+            default => null,
+        };
+        if ($target === null) {
+            return [null, null];
+        }
+
+        $current = $request->has($target)
+            ? trim((string) $request->input($target, ''))
+            : trim((string) $this->settingsService->get($target, ''));
+
+        if ($current !== '' && strcasecmp($current, $gtm) !== 0) {
+            return [null, __('settings.gtm_id_conflict', [
+                'id' => $gtm,
+                'field' => __($target === 'google_analytics' ? 'settings.attr_google_analytics_legacy' : 'settings.attr_'.$target),
+                'existing' => $current,
+            ])];
+        }
+
+        $request->merge([
+            'google_tag_manager_id' => '',
+            $target => $current !== '' ? $current : $gtm,
+        ]);
+
+        return [__('settings.gtm_id_relocated', [
+            'id' => $gtm,
+            'field' => __($target === 'google_analytics' ? 'settings.attr_google_analytics_legacy' : 'settings.attr_'.$target),
+        ]), null];
     }
 
     /**
