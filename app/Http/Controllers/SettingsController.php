@@ -699,11 +699,16 @@ class SettingsController extends Controller
 
     /**
      * POST /admin/settings/post-update/{action}
-     * Runs one allowlisted post-update command set and returns its combined output.
+     * Starts one allowlisted post-update command set in a DETACHED background
+     * process and returns immediately (202); the UI polls
+     * GET settings/post-update-status for progress/result. Running npm/composer
+     * synchronously in this request was killed by the nginx/PHP-FPM timeout
+     * (often 60s), producing a truncated response and an empty output panel.
      *
      * SEC-03: $action is only a KEY. The argv arrays are hardcoded in
      * PostUpdateActionService::commands() and executed via Symfony Process with an
      * argument array, so no request data can reach a shell. Unknown keys => 422.
+     * A second click / concurrent action => 409 with the running job's state.
      */
     public function gitPostUpdate(Request $request, string $action)
     {
@@ -715,25 +720,82 @@ class SettingsController extends Controller
         }
 
         try {
-            $output = $this->postUpdateActions->run($action);
-            log_activity('post_update', 'Ran post-update action: '.$action);
+            $result = $this->postUpdateActions->start($action);
 
-            return response()->json(['success' => true, 'output' => $output]);
+            if ($result['conflict']) {
+                return response()->json([
+                    'success' => false,
+                    'state' => 'running',
+                    'action' => $result['status']['action'],
+                    'error' => __('Post-update lain masih berjalan di background. Tunggu sampai selesai, progresnya tampil di panel output.'),
+                ], 409);
+            }
+
+            log_activity('post_update', 'Started post-update action: '.$action);
+
+            return response()->json([
+                'success' => true,
+                'state' => 'running',
+                'action' => $action,
+                'started_at' => $result['status']['started_at'],
+                'message' => __('Post-update berjalan di background…'),
+            ], 202);
         } catch (\Throwable $e) {
-            Log::error('gitPostUpdate failed: '.$e->getMessage());
+            Log::error('gitPostUpdate failed to start: '.$e->getMessage());
 
-            // Surface the real (sanitized) command output to the admin.
-            // The previous generic "check the server log" message made every
-            // failure undiagnosable from the dashboard — the button simply
-            // appeared to do nothing. Output is path/URL/credential-redacted
-            // and truncated; it never contains .env values.
+            // Spawn/preflight failure: surface the real (sanitized) reason
+            // plus manual terminal instructions — never an empty output.
+            $output = $this->sanitizeCommandOutput($e->getMessage());
+
             return response()->json([
                 'success' => false,
-                'error' => __('Perintah post-update gagal. Output asli dari server:'),
-                'output' => $this->sanitizeCommandOutput($e->getMessage()),
+                'state' => 'failed',
+                'action' => $action,
+                'error' => __('Perintah post-update gagal dimulai. Output asli dari server:'),
+                'output' => $output !== '' ? $output : __('(server tidak menghasilkan output — kemungkinan exec/nohup dinonaktifkan atau binary tidak ditemukan)'),
                 'manual_instructions' => $this->postUpdateActions->manualInstructions($action),
             ], 500);
         }
+    }
+
+    /**
+     * GET /admin/settings/post-update-status
+     * Polled by the dashboard while a post-update job runs. Returns the job
+     * state (idle|running|success|failed), the sanitized log tail, and — on
+     * failure — manual terminal instructions as an honest fallback.
+     */
+    public function gitPostUpdateStatus()
+    {
+        $status = $this->postUpdateActions->status();
+
+        if ($status === null) {
+            return response()->json(['success' => true, 'state' => 'idle', 'action' => null, 'output' => '']);
+        }
+
+        $output = $this->sanitizeCommandOutput((string) ($status['log'] ?? ''));
+        if ($output === '' && $status['state'] === 'failed') {
+            $output = $this->sanitizeCommandOutput((string) ($status['error'] ?? ''));
+        }
+        if ($output === '') {
+            $output = $status['state'] === 'running'
+                ? __('Menjalankan perintah di background, menunggu output pertama…')
+                : __('(tidak ada output dari server)');
+        }
+
+        return response()->json([
+            'success' => $status['state'] !== 'failed',
+            'state' => $status['state'],
+            'action' => $status['action'],
+            'output' => $output,
+            'error' => $status['state'] === 'failed'
+                ? __('Perintah post-update gagal. Output asli dari server:')
+                : null,
+            'manual_instructions' => $status['state'] === 'failed'
+                ? $this->postUpdateActions->manualInstructions($status['action'])
+                : '',
+            'started_at' => $status['started_at'] ?? null,
+            'finished_at' => $status['finished_at'] ?? null,
+        ]);
     }
 
     /**

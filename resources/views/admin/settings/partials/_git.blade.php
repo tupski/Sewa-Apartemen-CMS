@@ -7,7 +7,7 @@
 --}}
 <div
     x-data="gitVersionControl()"
-    x-init="loadStatus(); loadRemote(); loadCommits();"
+    x-init="loadStatus(); loadRemote(); loadCommits(); resumePostUpdate();"
     class="space-y-6"
 >
     {{-- ===== HEADER ===== --}}
@@ -699,22 +699,32 @@ function gitVersionControl() {
         backupOutputLabel: '',
         clearingCache: false,
 
-        // Parse a fetch Response as JSON, but fail with a clear message when the
-        // server returned an HTML page instead (expired session -> 302 /login,
-        // 419 CSRF, 403, or a 500 error page). Without this guard res.json()
-        // throws "Unexpected token '<'" on the <!DOCTYPE of those HTML pages.
+        // Parse a fetch Response as JSON, but fail with a clear, actionable
+        // message when the server returned something else: an HTML page
+        // (expired session -> /login, 419 CSRF, 403, 500 error page) or a
+        // gateway timeout (502/503/504 — the old synchronous post-update was
+        // killed by the nginx/PHP-FPM timeout and surfaced as an empty panel).
+        // The body is read as text first so a truncated/empty body is reported
+        // as such instead of throwing a bare JSON parse error.
         async parseJson(res) {
-            const ct = res.headers.get('content-type') || '';
-            if (res.redirected || !ct.includes('application/json')) {
-                if (res.status === 401 || res.status === 419 || res.redirected) {
-                    throw new Error('{{ __('Session expired. Reload the page and log in again.') }}');
-                }
-                if (res.status === 403) {
-                    throw new Error('{{ __('Access denied. Your account does not have admin rights.') }}');
-                }
-                throw new Error(`{{ __('Invalid server response') }} (HTTP ${res.status}).`);
+            const text = await res.text();
+            let json = null;
+            try { json = text ? JSON.parse(text) : null; } catch (e) { /* non-JSON body */ }
+
+            if (json !== null && typeof json === 'object') {
+                return json;
             }
-            return res.json();
+            if (res.status === 401 || res.status === 419 || (res.redirected && res.url.includes('/login'))) {
+                throw new Error('{{ __('Session expired. Reload the page and log in again.') }}');
+            }
+            if (res.status === 403) {
+                throw new Error('{{ __('Access denied. Your account does not have admin rights.') }}');
+            }
+            if ([502, 503, 504].includes(res.status)) {
+                throw new Error('{{ __('Server timeout — permintaan terpotong batas waktu web server (HTTP') }} ' + res.status + '{{ __('). Perintah mungkin masih berjalan di background; tunggu sebentar lalu muat ulang halaman ini untuk melihat statusnya, atau jalankan manual lewat terminal server.') }}');
+            }
+            const snippet = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+            throw new Error('{{ __('Invalid server response') }} (HTTP ' + res.status + ')' + (snippet ? ': ' + snippet : '{{ __(' — respons kosong dari server.') }}'));
         },
 
         async loadStatus() {
@@ -1024,13 +1034,19 @@ function gitVersionControl() {
             }
         },
 
-        // Execute one allowlisted post-update action.
-        // Only the key is sent; the server maps it to a hardcoded argv array (SEC-03).
+        // Start one allowlisted post-update action. The server spawns it as a
+        // detached background process and answers 202 immediately — running
+        // npm/composer inside the web request was killed by the nginx/PHP-FPM
+        // timeout and showed an empty output panel. Only the key is sent; the
+        // server maps it to a hardcoded argv array (SEC-03). Progress is then
+        // followed by polling the status endpoint.
         async runAction(key) {
+            if (this.runningAction !== null) return;
             this.runningAction = key;
-            this.pullOutput = '';
+            this.pullOutput = '{{ __('Menjalankan perintah di background…') }}';
             this.outputLabel = key;
             this.actionError = '';
+            this.manualInstructions = '';
             try {
                 const res = await fetch(
                     '{{ url(route('admin.settings.post-update', ['action' => '__KEY__'], false)) }}'.replace('__KEY__', key),
@@ -1044,22 +1060,98 @@ function gitVersionControl() {
                     }
                 );
                 const json = await this.parseJson(res);
+                if (res.status === 409 && json.state === 'running') {
+                    // Another action is already running — follow that one.
+                    this.runningAction = json.action ?? key;
+                    this.outputLabel = this.runningAction;
+                    if (!this.neededActions.includes(this.runningAction)) {
+                        this.neededActions.push(this.runningAction);
+                    }
+                    this.actionError = json.error ?? '';
+                    await this.pollPostUpdate();
+                    return;
+                }
                 if (!res.ok || !json.success) {
-                    // Show the server's real command output, not just a toast.
-                    this.pullOutput = json.output ?? '';
+                    this.pullOutput = json.output || '{{ __('(server tidak menghasilkan output)') }}';
                     this.manualInstructions = json.manual_instructions ?? '';
                     throw new Error(json.error ?? '{{ __('Action failed') }}');
                 }
-                this.manualInstructions = '';
-                this.pullOutput = json.output ?? '';
-                // Remove the completed action from the list.
-                this.neededActions = this.neededActions.filter(a => a !== key);
-                if (window.toast) window.toast('{{ __('Action completed successfully') }}', 'success');
+                await this.pollPostUpdate();
             } catch (e) {
                 this.actionError = e.message;
                 if (window.toast) window.toast(e.message, 'error');
-            } finally {
                 this.runningAction = null;
+            }
+        },
+
+        // Poll the detached job until it succeeds/fails. Transient network or
+        // non-JSON responses are retried a few times; a hard failure stops
+        // polling with a clear message (the job itself keeps running server
+        // side and its status is picked up again on page reload).
+        async pollPostUpdate() {
+            const deadline = Date.now() + 20 * 60 * 1000;
+            let failures = 0;
+            while (Date.now() < deadline) {
+                await new Promise(r => setTimeout(r, 2000));
+                let json;
+                try {
+                    const res = await fetch('{{ route('admin.settings.post-update-status') }}', {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    json = await this.parseJson(res);
+                    if (!res.ok && json.state !== 'failed') throw new Error(json.error ?? ('HTTP ' + res.status));
+                    failures = 0;
+                } catch (e) {
+                    if (++failures >= 5) {
+                        this.actionError = '{{ __('Gagal memeriksa status post-update:') }} ' + e.message
+                            + ' {{ __('Perintah mungkin masih berjalan di background; muat ulang halaman ini untuk melihat status terakhir.') }}';
+                        if (window.toast) window.toast(this.actionError, 'error');
+                        this.runningAction = null;
+                        return;
+                    }
+                    continue;
+                }
+
+                if (json.output) this.pullOutput = json.output;
+                if (json.state === 'running') continue;
+
+                const finishedAction = json.action ?? this.runningAction;
+                this.runningAction = null;
+                if (json.state === 'success') {
+                    this.manualInstructions = '';
+                    this.actionError = '';
+                    this.neededActions = this.neededActions.filter(a => a !== finishedAction);
+                    if (window.toast) window.toast('{{ __('Action completed successfully') }}', 'success');
+                } else if (json.state === 'failed') {
+                    this.manualInstructions = json.manual_instructions ?? '';
+                    this.actionError = json.error ?? '{{ __('Action failed') }}';
+                    if (window.toast) window.toast(this.actionError, 'error');
+                }
+                return;
+            }
+            this.actionError = '{{ __('Post-update masih berjalan setelah 20 menit. Muat ulang halaman ini untuk memeriksa statusnya, atau cek lewat terminal server.') }}';
+            this.runningAction = null;
+        },
+
+        // On page load, pick up a post-update job that is still running in
+        // the background (e.g. started before a reload) and keep polling it.
+        async resumePostUpdate() {
+            try {
+                const res = await fetch('{{ route('admin.settings.post-update-status') }}', {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const json = await this.parseJson(res);
+                if (json.state === 'running' && json.action) {
+                    this.runningAction = json.action;
+                    this.outputLabel = json.action;
+                    this.pullOutput = json.output || '{{ __('Menjalankan perintah di background…') }}';
+                    if (!this.neededActions.includes(json.action)) {
+                        this.neededActions.push(json.action);
+                    }
+                    await this.pollPostUpdate();
+                }
+            } catch (e) {
+                // Non-fatal: status panel still works without the resume check.
             }
         },
     };
