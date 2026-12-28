@@ -1,19 +1,19 @@
 @extends('layouts.frontend')
 
 @section('content')
-    <div class="py-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex flex-col lg:flex-row gap-8">
+    <div class="py-6 sm:py-8 lg:py-10">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-8 xl:gap-10 items-start">
                 <!-- Main Content -->
-                <div class="flex-1">
+                <div class="min-w-0">
                     <article class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
                         @if($post->featured_image)
                             <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($post->featured_image) }}"
                                  alt="{{ $post->title }}"
-                                 class="w-full h-64 md:h-96 object-cover">
+                                 class="w-full aspect-[16/9] max-h-[420px] object-cover">
                         @endif
 
-                        <div class="p-6 md:p-8">
+                        <div class="p-5 sm:p-6 lg:p-8">
                             <div class="flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400 mb-4">
                                 @if($post->category)
                                     <a href="{{ route('blog.category', $post->category->slug) }}"
@@ -25,9 +25,9 @@
                                 <span>{{ __('blog.by') }} {{ $post->author->name ?? __('blog.unknown_author') }}</span>
                             </div>
 
-                            <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-6">{{ $post->title }}</h1>
+                            <h1 class="text-3xl md:text-4xl font-bold leading-tight text-gray-900 dark:text-white mb-6">{{ $post->title }}</h1>
 
-                            <div class="prose max-w-none text-gray-700 dark:text-gray-300">
+                            <div class="prose blog-prose max-w-none text-gray-700 dark:text-gray-300">
                                 {!! $post->content !!}
                             </div>
 
@@ -115,7 +115,7 @@
                                 @endif
                             </h2>
                             <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">{{ __('blog.cta_subtitle') }}</p>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
                                 @foreach($ctaProperties as $property)
                                     @include('blog._property-card', ['property' => $property])
                                 @endforeach
@@ -127,14 +127,14 @@
                     @if($relatedPosts->count() > 0)
                         <div class="mt-8">
                             <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-4">{{ __('blog.related') }}</h3>
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
                                 @foreach($relatedPosts as $relatedPost)
                                     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden hover:shadow-md transition">
                                         @if($relatedPost->featured_image)
                                             <a href="{{ route('blog.show', $relatedPost->slug) }}">
                                                 <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($relatedPost->featured_image) }}"
                                                      alt="{{ $relatedPost->title }}"
-                                                     class="w-full h-40 object-cover">
+                                                     class="w-full aspect-[16/10] object-cover" loading="lazy">
                                             </a>
                                         @endif
                                         <div class="p-4">
@@ -160,9 +160,9 @@
                 </div>
 
                 <!-- Sidebar -->
-                <div class="w-full lg:w-80 shrink-0">
+                <aside class="min-w-0 lg:sticky lg:top-24">
                     @include('blog.sidebar')
-                </div>
+                </aside>
             </div>
         </div>
     </div>
