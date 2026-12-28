@@ -629,10 +629,17 @@ class SettingsController extends Controller
                 'current_message' => trim($currentMessage),
                 'commits_behind' => $countBehind,
                 'upcoming_commits' => $upcomingCommits,
-                // Which post-update actions the pending commits would require.
-                'needed_actions' => $countBehind > 0
+                // Preview ONLY: which post-update actions the pending commits
+                // WOULD require after a successful pull. This must never be
+                // exposed as actionable needed_actions — doing so showed the
+                // "Post-update actions required" banner (with runnable buttons)
+                // before any pull happened, and since running the actions does
+                // not advance HEAD, the banner could never clear while the
+                // pull itself kept failing.
+                'pending_actions' => $countBehind > 0
                     ? $this->postUpdateActions->detect($this->changedFiles('HEAD', $remoteBranch, $cwd))
                     : [],
+                'needed_actions' => [],
             ]);
         } catch (\Exception $e) {
             Log::error('gitStatus failed: '.$e->getMessage());
@@ -650,7 +657,28 @@ class SettingsController extends Controller
         try {
             $cwd = base_path();
             $before = trim($this->runGit(['rev-parse', 'HEAD'], $cwd));
-            $output = $this->runGit(['pull', 'origin', 'main'], $cwd, true, true);
+
+            // Preflight: a dirty tree is the most common reason the dashboard
+            // pull fails on a server (files edited in the panel, lockfiles
+            // rewritten by earlier post-update runs, ...). Name the files so
+            // the admin can act, instead of a generic git failure. Untracked
+            // files do not block a fast-forward pull, so only tracked changes
+            // (porcelain lines not starting with ??) are reported.
+            $dirty = array_values(array_filter(
+                array_map('trim', explode("\n", $this->runGit(['status', '--porcelain'], $cwd))),
+                fn ($line) => $line !== '' && ! str_starts_with($line, '??')
+            ));
+            if ($dirty !== []) {
+                return response()->json([
+                    'success' => false,
+                    'error' => __('Pull dibatalkan: ada perubahan lokal yang belum di-commit di server, git menolak menimpanya. Commit, stash, atau kembalikan file berikut, lalu coba lagi:')."\n".implode("\n", array_slice($dirty, 0, 20)),
+                    'manual_instructions' => "cd ".base_path()."\ngit status\ngit stash push -m backup-sebelum-pull   # atau: git checkout -- <file>\ngit pull --ff-only origin main",
+                ], 409);
+            }
+
+            // --ff-only: never open a merge editor / create a merge commit
+            // from a web request; divergence fails loudly instead of hanging.
+            $output = $this->runGit(['pull', '--ff-only', 'origin', 'main'], $cwd, true, true);
             $after = trim($this->runGit(['rev-parse', 'HEAD'], $cwd));
 
             return response()->json([
@@ -694,10 +722,16 @@ class SettingsController extends Controller
         } catch (\Throwable $e) {
             Log::error('gitPostUpdate failed: '.$e->getMessage());
 
+            // Surface the real (sanitized) command output to the admin.
+            // The previous generic "check the server log" message made every
+            // failure undiagnosable from the dashboard — the button simply
+            // appeared to do nothing. Output is path/URL/credential-redacted
+            // and truncated; it never contains .env values.
             return response()->json([
                 'success' => false,
-                // Command output only — never .env values or secrets.
-                'error' => __('The post-update command failed. Check the server log for details.'),
+                'error' => __('Perintah post-update gagal. Output asli dari server:'),
+                'output' => $this->sanitizeCommandOutput($e->getMessage()),
+                'manual_instructions' => $this->postUpdateActions->manualInstructions($action),
             ], 500);
         }
     }
@@ -827,12 +861,26 @@ class SettingsController extends Controller
     }
 
     /**
+     * Redact absolute paths, URLs and embedded credentials from command
+     * output before showing it to the admin, and cap its length.
+     */
+    private function sanitizeCommandOutput(string $raw): string
+    {
+        $out = preg_replace('#\b[a-z][a-z0-9+.-]*://[^\s\'"]+#i', '[remote]', $raw);
+        $out = preg_replace('#\bgit@\S+#i', '[remote]', $out);
+        $out = preg_replace('#(?:[A-Za-z]:\\\\|/)[^\s\'":()]+#', '[path]', $out);
+        $out = trim($out);
+
+        return mb_strlen($out) > 4000 ? mb_substr($out, -4000) : $out;
+    }
+
+    /**
      * SEC-13: Return the first meaningful stderr line with absolute paths,
      * remote URLs, and credentials redacted so nothing sensitive leaks to the client.
      */
     private function sanitizeGitStderr(string $raw): string
     {
-        $line = '';
+        $lines = [];
         foreach (preg_split('/\r?\n/', $raw) as $candidate) {
             $candidate = trim($candidate);
             // Skip the wrapper lines added by runGit() so we surface the real git message.
@@ -841,11 +889,15 @@ class SettingsController extends Controller
                 || str_starts_with($candidate, 'Output:')) {
                 continue;
             }
-            $line = preg_replace('/^Error:\s*/i', '', $candidate);
-            if ($line !== '') {
+            $candidate = preg_replace('/^Error:\s*/i', '', $candidate);
+            if ($candidate !== '') {
+                $lines[] = $candidate;
+            }
+            if (count($lines) >= 6) {
                 break;
             }
         }
+        $line = implode(' | ', $lines);
 
         if ($line === '') {
             return '';
