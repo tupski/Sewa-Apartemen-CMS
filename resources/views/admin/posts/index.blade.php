@@ -36,7 +36,7 @@
         <button type="submit" class="rounded-lg bg-blue-600 px-6 py-2 font-medium text-white transition hover:bg-blue-700">Filter</button>
     </x-admin-filter-bar>
 
-    <div class="mt-6 overflow-hidden rounded-lg bg-white shadow-sm">
+    <div class="mt-6 overflow-hidden rounded-lg bg-white shadow-sm dark:bg-gray-800">
         @if($posts->count() > 0)
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200">
@@ -46,6 +46,7 @@
                             <th class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Category</th>
                             <th class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Status</th>
                             <th class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Published</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">SEO</th>
                             <th class="px-6 py-3 text-right text-xs font-medium uppercase text-gray-500">Actions</th>
                         </tr>
                     </thead>
@@ -65,6 +66,9 @@
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
                                     {{ $post->published_at ? $post->published_at->format('M d, Y') : '-' }}
+                                </td>
+                                <td class="px-6 py-4">
+                                    <x-seo-score-badge :result="app(\App\Services\SeoCompletenessService::class)->forPost($post)" />
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-right text-sm font-medium">
                                     <div class="flex items-center justify-end gap-2">

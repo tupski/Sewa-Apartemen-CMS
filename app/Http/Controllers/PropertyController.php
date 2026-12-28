@@ -374,7 +374,7 @@ class PropertyController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Property::with('featuredImage');
+        $query = Property::with(['featuredImage', 'seo'])->withCount('photos');
 
         // Search by name
         if ($request->has('search') && $request->search) {

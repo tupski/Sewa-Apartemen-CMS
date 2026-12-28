@@ -109,8 +109,7 @@
                             <div class="flex items-center justify-center gap-2">
                                 <a href="{{ route('admin.vouchers.edit', $voucher) }}"
                                    class="text-blue-600 hover:text-blue-800 text-xs font-medium">Edit</a>
-                                <form method="POST" action="{{ route('admin.vouchers.destroy', $voucher) }}"
-                                      onsubmit="return confirm('Hapus voucher {{ $voucher->code }}?')">
+                                <form method="POST" action="{{ route('admin.vouchers.destroy', $voucher) }}" data-confirm="Hapus voucher {{ $voucher->code }}?">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="text-red-600 hover:text-red-800 text-xs font-medium">Hapus</button>
                                 </form>

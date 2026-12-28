@@ -22,7 +22,7 @@ class PostController extends Controller
 
     public function index(Request $request)
     {
-        $query = Post::with(['category', 'author']);
+        $query = Post::with(['category', 'author', 'seo']);
 
         if ($request->has('search') && $request->search) {
             $query->where('title', 'like', '%'.$request->search.'%');

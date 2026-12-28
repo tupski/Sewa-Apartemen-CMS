@@ -153,8 +153,7 @@
                                         </a>
                                         <form action="{{ route('admin.blocks.destroy', $block) }}"
                                               method="POST"
-                                              class="inline"
-                                              onsubmit="return confirm('Are you sure you want to delete this block?');">
+                                              class="inline" data-confirm="Are you sure you want to delete this block?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit"

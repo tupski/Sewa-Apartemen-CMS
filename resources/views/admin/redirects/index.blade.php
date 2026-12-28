@@ -69,7 +69,7 @@
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $redirect->created_at->format('d M Y') }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                     <a href="{{ route('admin.redirects.edit', $redirect) }}" class="text-blue-600 hover:text-blue-900 mr-3">Edit</a>
-                                    <form action="{{ route('admin.redirects.destroy', $redirect) }}" method="POST" class="inline" onsubmit="return confirm('Delete this redirect?')">
+                                    <form action="{{ route('admin.redirects.destroy', $redirect) }}" method="POST" class="inline" data-confirm="Delete this redirect?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red-600 hover:text-red-900">Delete</button>

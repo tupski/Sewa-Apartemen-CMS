@@ -111,6 +111,9 @@
                             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Featured
                             </th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                SEO
+                            </th>
                             <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Actions
                             </th>
@@ -159,6 +162,9 @@
                                             title="{{ $property->is_featured ? 'Remove from featured' : 'Mark as featured' }}">
                                         <i class="{{ $property->is_featured ? 'fas text-yellow-400' : 'far text-gray-300 hover:text-yellow-400' }} fa-star"></i>
                                     </button>
+                                </td>
+                                <td class="px-6 py-4">
+                                    <x-seo-score-badge :result="app(\App\Services\SeoCompletenessService::class)->forProperty($property)" />
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                     <div class="flex items-center justify-end gap-2">

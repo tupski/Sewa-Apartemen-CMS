@@ -27,8 +27,7 @@
             <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
                 <form action="{{ route('admin.redirects.destroy', $redirect) }}"
                       method="POST"
-                      class="inline"
-                      onsubmit="return confirm('Are you sure you want to delete this redirect?');">
+                      class="inline" data-confirm="Are you sure you want to delete this redirect?">
                     @csrf
                     @method('DELETE')
                     <button type="submit"

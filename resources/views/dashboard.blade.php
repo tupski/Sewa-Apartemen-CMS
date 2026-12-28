@@ -27,6 +27,8 @@
         @endforeach
     </div>
 
+    @include('admin.dashboard._system-status')
+
     {{-- ── TODAY STRIP ──────────────────────────────────────────────── --}}
     <div class="order-1 grid grid-cols-2 lg:grid-cols-4 gap-4">
         @php

@@ -54,8 +54,7 @@
                     Batal
                 </a>
                 <div class="ml-auto">
-                    <form method="POST" action="{{ route('admin.vouchers.destroy', $voucher) }}"
-                          onsubmit="return confirm('Hapus voucher {{ $voucher->code }}? Tindakan ini tidak dapat dibatalkan.')">
+                    <form method="POST" action="{{ route('admin.vouchers.destroy', $voucher) }}" data-confirm="Hapus voucher {{ $voucher->code }}? Tindakan ini tidak dapat dibatalkan.">
                         @csrf @method('DELETE')
                         <button type="submit"
                                 class="px-4 py-2 text-red-600 border border-red-200 text-sm font-medium rounded-md hover:bg-red-50 transition">

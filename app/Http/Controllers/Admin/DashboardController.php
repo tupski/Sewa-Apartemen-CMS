@@ -8,6 +8,7 @@ use App\Models\Post;
 use App\Models\Property;
 use App\Models\User;
 use App\Services\NationalHolidayService;
+use App\Services\SystemStatusService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -15,7 +16,7 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, SystemStatusService $systemStatus): View
     {
         $stats = Cache::remember('dashboard_stats', now()->addMinutes(5), function () {
             $totalProperties = Property::count();
@@ -97,7 +98,7 @@ class DashboardController extends Controller
             'recentBookings', 'recentPosts', 'recentProperties',
             'todayBookings', 'pendingCount', 'checkinToday', 'checkoutToday',
             'holidayMonth', 'holidays', 'upcomingHolidays'
-        )));
+        ) + ['systemStatus' => $systemStatus->summary()]));
     }
 
     /**
