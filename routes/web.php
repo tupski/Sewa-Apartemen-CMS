@@ -140,6 +140,8 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix(slug('admin_prefix', 'a
     // Post-update actions. {action} is only an allowlist KEY — the argv arrays are
     // hardcoded in PostUpdateActionService; unknown keys are rejected with 422.
     Route::post('settings/post-update/{action}', [SettingsController::class, 'gitPostUpdate'])->name('settings.post-update');
+    // Polled by the dashboard while a detached post-update job runs.
+    Route::get('settings/post-update-status', [SettingsController::class, 'gitPostUpdateStatus'])->name('settings.post-update-status');
 
     // Version Control — remote info, commit history, rollback, return-to-branch,
     // DB backup. All state-changing routes are POST; the SHA is validated
