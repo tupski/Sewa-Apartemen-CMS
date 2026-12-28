@@ -27,8 +27,80 @@ in an italic line beneath it._
 
 ## [Unreleased]
 
-_Belum ada perubahan sejak 1.1.0._
-_No changes yet since 1.1.0._
+_Belum ada perubahan sejak 1.2.0._
+_No changes yet since 1.2.0._
+
+---
+
+## [1.2.0] - 2026-12-28
+
+Rilis fitur SEO fase 1 plus hasil audit menyeluruh: llms.txt dinamis, aturan
+crawler AI di robots.txt, schema VacationRental, sitemap yang jujur, IndexNow
+opt-in, penguatan keamanan Geoapify dan upload SVG, dan bersih-bersih repo.
+_Feature release for SEO phase 1 plus a full audit pass: dynamic llms.txt,
+AI-crawler rules in robots.txt, VacationRental schema, an honest sitemap,
+opt-in IndexNow, Geoapify and SVG-upload security hardening, and repo cleanup._
+
+### Added
+
+- **SEO fase 1**: `/llms.txt` dinamis dari database (properti terbit + harga
+  mulai, artikel terbaru, kontak/WhatsApp; draft tidak bocor), schema
+  `VacationRental` kondisional (hanya bila nama/foto/geo/`max_guests` ada,
+  selain itu `RealEstateListing` tetap dipakai), sitemap dengan `lastmod` dari
+  `updated_at` asli plus image sitemap, ping IndexNow opt-in (aktif hanya bila
+  `INDEXNOW_KEY` valid di `.env`), dan meta robots `max-snippet:-1`,
+  `max-image-preview:large`, `max-video-preview:-1` di halaman terindeks.
+  _**SEO phase 1**: database-generated `/llms.txt` (published properties with
+  starting prices, latest articles, contact/WhatsApp; drafts never leak),
+  conditional `VacationRental` schema (only when name/photo/geo/`max_guests`
+  exist, otherwise `RealEstateListing` remains), sitemap with honest
+  `updated_at` lastmod plus image sitemap, opt-in IndexNow pings (active only
+  with a valid `INDEXNOW_KEY`), and `max-snippet:-1` /
+  `max-image-preview:large` / `max-video-preview:-1` meta robots on indexable
+  pages._
+
+### Changed
+
+- **robots.txt**: bot pencarian AI (OAI-SearchBot, Claude-SearchBot,
+  PerplexityBot) diizinkan dengan path privat tetap ditutup; bot pelatihan AI
+  (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot, Bytespider,
+  meta-externalagent) ditolak. Override manual di Settings tetap menang.
+  _**robots.txt**: AI search bots (OAI-SearchBot, Claude-SearchBot,
+  PerplexityBot) allowed with private paths still closed; AI training bots
+  (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot, Bytespider,
+  meta-externalagent) blocked. The manual Settings override still wins._
+
+### Fixed
+
+- Admin hasil `migrate --seed` kini menerima role `super-admin` (sebelumnya
+  login bisa, semua halaman admin menolak), dan `PropertySeeder` tidak lagi
+  crash foreign-key di database kosong bila belum ada media.
+  _The `migrate --seed` admin now receives the `super-admin` role (previously
+  login worked but every admin page rejected), and `PropertySeeder` no longer
+  crashes on a foreign key in an empty database when no media exists yet._
+
+### Security
+
+- **Geoapify SEC-003**: fallback kunci Places server ke browser dihapus —
+  Map Key kosong berarti tile OpenStreetMap standar, kunci server tidak pernah
+  sampai ke browser. Upload SVG kini disanitasi fail-closed di semua jalur
+  (media, import URL, logo/favicon): script, handler, `javascript:`,
+  foreignObject, dan referensi eksternal dibuang.
+  _**Geoapify SEC-003**: the server Places-key fallback to the browser is
+  removed — an empty Map Key means standard OpenStreetMap tiles and the server
+  key never reaches the browser. SVG uploads are now sanitized fail-closed on
+  every path (media, URL import, logo/favicon): scripts, handlers,
+  `javascript:`, foreignObject, and external references are stripped._
+
+### Removed
+
+- File sampah ter-commit (cache test, snapshot HTML, template admin duplikat,
+  favicon kosong), dependency `@tailwindcss/vite` v4 yang tidak terpakai, dan
+  `changefreq`/`priority` usang dari sitemap. Dokumen perencanaan dipindah ke
+  `docs/`.
+  _Committed junk files (test cache, HTML snapshots, duplicate admin
+  templates, empty favicon), the unused `@tailwindcss/vite` v4 dependency, and
+  obsolete sitemap `changefreq`/`priority`. Planning docs moved under `docs/`._
 
 ---
 
