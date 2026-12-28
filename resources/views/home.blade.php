@@ -518,6 +518,23 @@
         </section>
     @endif
 
+    <!-- FAQ (visible twin of FAQPage schema) -->
+    @if (!empty($faqs))
+        <section class="py-16 md:py-20 bg-white dark:bg-gray-900">
+            <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+                <h2 class="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-8 text-center">Pertanyaan yang Sering Diajukan</h2>
+                <div class="space-y-4">
+                    @foreach ($faqs as $faq)
+                        <details class="border border-gray-200 dark:border-gray-700 rounded-2xl p-5">
+                            <summary class="font-semibold text-gray-900 dark:text-white cursor-pointer">{{ $faq['q'] }}</summary>
+                            <p class="text-sm text-gray-600 dark:text-gray-400 mt-3 leading-relaxed">{{ $faq['a'] }}</p>
+                        </details>
+                    @endforeach
+                </div>
+            </div>
+        </section>
+    @endif
+
     <!-- CTA / Contact -->
     <section class="py-16 md:py-20" style="background: {{ $primaryColor }}; background: linear-gradient(135deg, {{ $primaryColor }} 0%, color-mix(in srgb, {{ $primaryColor }} 70%, black) 100%);">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">

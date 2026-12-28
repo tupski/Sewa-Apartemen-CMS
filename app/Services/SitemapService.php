@@ -80,8 +80,8 @@ class SitemapService
             ['loc' => route('home'), 'lastmod' => $homeLastmod],
             ['loc' => route('properties.public.index'), 'lastmod' => $propertyLastmod],
             ['loc' => route('blog.index'), 'lastmod' => $postLastmod],
-            ['loc' => route('promotions')],
-            ['loc' => route('contact')],
+            ['loc' => route('promotions'), 'lastmod' => $homeLastmod],
+            ['loc' => route('contact'), 'lastmod' => $homeLastmod],
         ];
 
         foreach ($properties as $property) {

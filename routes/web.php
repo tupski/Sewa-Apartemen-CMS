@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\LanguageController;
 use App\Http\Controllers\Admin\SlugSettingsController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AmenityController;
+use App\Http\Controllers\AuthorController;
 use App\Http\Controllers\BlockController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\BookingController;
@@ -49,6 +50,7 @@ Route::get('/'.slug('slug_blog', 'blog'), [BlogController::class, 'index'])->nam
 Route::get('/'.slug('slug_blog', 'blog').'/{slug}', [BlogController::class, 'show'])->name('blog.show');
 Route::get('/'.slug('slug_blog', 'blog').'/category/{slug}', [BlogController::class, 'category'])->name('blog.category');
 Route::get('/'.slug('slug_blog', 'blog').'/tag/{slug}', [BlogController::class, 'tag'])->name('blog.tag');
+Route::get('/author/{slug}', [AuthorController::class, 'show'])->name('author.show');
 
 // Public search suggestions (JSON, consumed by Alpine autocomplete)
 Route::get('/search/suggest', [SearchController::class, 'suggest'])
