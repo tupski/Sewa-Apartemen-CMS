@@ -987,7 +987,7 @@ class SettingsController extends Controller
     {
         $out = preg_replace('#\b[a-z][a-z0-9+.-]*://[^\s\'"]+#i', '[remote]', $raw);
         $out = preg_replace('#\bgit@\S+#i', '[remote]', $out);
-        $out = preg_replace('#(?:[A-Za-z]:\\\\|/)[^\s\'":()]+#', '[path]', $out);
+        $out = preg_replace('#(?:[A-Za-z]:\\\\|/(?:home|www|usr|opt|var|etc|root|srv|mnt|private|Users)/)[^\s\'":()]+#', '[path]', $out);
         $out = trim($out);
 
         return mb_strlen($out) > 4000 ? mb_substr($out, -4000) : $out;
@@ -1025,7 +1025,7 @@ class SettingsController extends Controller
         // Redact remote URLs (scheme://.., git@host:..), then absolute filesystem paths.
         $line = preg_replace('#\b[a-z][a-z0-9+.-]*://\S+#i', '[remote]', $line);
         $line = preg_replace('#\bgit@\S+#i', '[remote]', $line);
-        $line = preg_replace('#(?:[A-Za-z]:\\\\|/)[^\s\'"()]+#', '[path]', $line);
+        $line = preg_replace('#(?:[A-Za-z]:\\\\|/(?:home|www|usr|opt|var|etc|root|srv|mnt|private|Users)/)[^\s\'"()]+#', '[path]', $line);
 
         return trim($line);
     }

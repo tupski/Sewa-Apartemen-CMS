@@ -45,6 +45,7 @@ Tabel commit dari `git log --all`:
 
 ### 4. Aksi Lain / _Other Actions_
 
+- **Penemuan binary npm/node/composer** — tombol post-update (mis. Rebuild Assets) mencari binary di: override `.env` (`ARTIVO_NPM_BINARY`/`ARTIVO_NODE_BINARY`/`ARTIVO_COMPOSER_BINARY`, menang atas semua), PATH proses web, nvm (`~/.nvm/versions/node/*/bin`), fnm, Volta di home user situs (termasuk diturunkan dari path proyek `/home/<user>/...` bila HOME proses web berbeda), `/usr/local/bin`, `/usr/bin`, aaPanel (`/www/server/nodejs/*/bin`), cPanel (`/opt/cpanel/ea-nodejs*/bin`), Plesk (`/opt/plesk/node/*/bin`). Ini perlu karena PHP-FPM berjalan dengan PATH minimal: npm yang jalan di terminal SSH (biasanya via nvm) tidak terlihat proses web. Kalau tetap tidak ketemu, pesan error menyebut lokasi yang sudah dicek; set override dari hasil `which npm` di terminal server lalu `php artisan config:clear`.
 - **Post-update** ([`gitPostUpdate`](../app/Http/Controllers/SettingsController.php:609)) — aksi setelah update (via [`PostUpdateActionService`](../app/Services/PostUpdateActionService.php)): jalankan migrasi, `config:cache`/`route:cache`, dll.
 - **Backup database** ([`gitBackupDatabase`](../app/Http/Controllers/SettingsController.php:971)) — dump `.sql` lengkap via [`BackupService`](../app/Services/BackupService.php), disimpan di `storage/app/private`, mengembalikan link download.
 - **Kembali ke puncak branch** ([`gitReturnToBranch`](../app/Http/Controllers/SettingsController.php:936)) — escape hatch dari detached HEAD (lihat di bawah).
