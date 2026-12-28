@@ -820,5 +820,13 @@
     "unit_type.save_failed": "Could not save the room type details.",
     "unit_type.not_found": "Room type not found for this property.",
     "unit_type.saved": "Room type details saved.",
-    "unit_type.deleted": "Room type metadata deleted."
+    "unit_type.deleted": "Room type metadata deleted.",
+    "Advanced": "Advanced",
+    "Branch tujuan update": "Update target branch",
+    "default": "default",
+    "Update selalu ke main kecuali branch lain dipilih di sini.": "Updates always target main unless another branch is chosen here.",
+    "Peringatan:": "Warning:",
+    "Update akan diarahkan ke branch": "The update will target branch",
+    "bukan main. Kode yang berjalan di server akan berpindah ke branch tersebut. Pilih main lagi untuk kembali.": "not main. The code running on the server will switch to that branch. Choose main again to return.",
+    "Branch tidak ditemukan di remote. Pilih branch dari daftar Advanced.": "Branch not found on the remote. Choose a branch from the Advanced list."
 }

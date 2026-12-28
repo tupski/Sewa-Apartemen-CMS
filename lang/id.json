@@ -820,5 +820,13 @@
     "unit_type.save_failed": "Gagal menyimpan detail tipe kamar.",
     "unit_type.not_found": "Tipe kamar tidak ditemukan untuk properti ini.",
     "unit_type.saved": "Detail tipe kamar tersimpan.",
-    "unit_type.deleted": "Metadata tipe kamar dihapus."
+    "unit_type.deleted": "Metadata tipe kamar dihapus.",
+    "Advanced": "Advanced",
+    "Branch tujuan update": "Branch tujuan update",
+    "default": "default",
+    "Update selalu ke main kecuali branch lain dipilih di sini.": "Update selalu ke main kecuali branch lain dipilih di sini.",
+    "Peringatan:": "Peringatan:",
+    "Update akan diarahkan ke branch": "Update akan diarahkan ke branch",
+    "bukan main. Kode yang berjalan di server akan berpindah ke branch tersebut. Pilih main lagi untuk kembali.": "bukan main. Kode yang berjalan di server akan berpindah ke branch tersebut. Pilih main lagi untuk kembali.",
+    "Branch tidak ditemukan di remote. Pilih branch dari daftar Advanced.": "Branch tidak ditemukan di remote. Pilih branch dari daftar Advanced."
 }
