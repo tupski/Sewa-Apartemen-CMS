@@ -40,13 +40,13 @@ Karena `Property` menggunakan `SoftDeletes`, cascade FK di `property_places` han
 ### Admin UI
 
 - Partial [`_nearby.blade.php`](../resources/views/admin/properties/_nearby.blade.php) — tabel POI, tombol Resync, peringatan jika koordinat/kunci tidak ada.
-- Peringatan jika `GEOAPIFY_MAP_KEY` sama dengan `GEOAPIFY_API_KEY` (kunci Places terkirim ke browser — SEC-003).
+- Peringatan jika Map Key yang diisi sama persis dengan kunci Places server (SEC-003). Map Key kosong tidak lagi fallback ke kunci server — peta memakai tile OSM standar.
 
 ## Konfigurasi / _Configuration_
 
 ```env
 GEOAPIFY_API_KEY=your-server-key-here
-GEOAPIFY_MAP_KEY=your-browser-key-here    # Optional, fallback ke GEOAPIFY_API_KEY
+GEOAPIFY_MAP_KEY=your-browser-key-here    # Optional, kunci terpisah dibatasi domain; kosong = tile OSM
 GEOAPIFY_RADIUS=2000                       # Meter, default 2000
 GEOAPIFY_MAX_RESULTS=20                    # Default 20
 ```
@@ -62,4 +62,4 @@ GEOAPIFY_MAX_RESULTS=20                    # Default 20
 
 - [`docs/geoapify-setup.md`](geoapify-setup.md) — setup API key
 - [`docs/GEOAPIFY-Nearby-Places-Integration.md`](GEOAPIFY-Nearby-Places-Integration.md) — spesifikasi desain (implementasi selesai, bedakan dengan kode)
-- [`GEOAPIFY Integration Security Audit Report.md`](../GEOAPIFY%20Integration%20Security%20Audit%20Report.md) (root) — laporan audit keamanan Geoapify
+- [`GEOAPIFY Integration Security Audit Report.md`](GEOAPIFY%20Integration%20Security%20Audit%20Report.md) — laporan audit keamanan Geoapify

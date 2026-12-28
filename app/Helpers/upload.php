@@ -1,6 +1,8 @@
 <?php
 
+use App\Services\SvgSanitizer;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 if (! function_exists('upload_file')) {
@@ -82,7 +84,27 @@ if (! function_exists('upload_file')) {
         );
 
         // ── Store file ─────────────────────────────────────────────────────
-        $path = $file->storeAs($folder, $filename, 'public');
+        // SVG is active XML: stored on the public disk it would be served
+        // from the site's own domain, so it is sanitized first (script,
+        // event handlers, javascript: links, foreignObject, external
+        // references removed; invalid SVG rejected). Every upload path that
+        // accepts SVG — media library, URL import, site logo/favicon — goes
+        // through this helper, so this is the single choke point.
+        if ($extension === 'svg' || $file->getMimeType() === 'image/svg+xml') {
+            $contents = @file_get_contents($file->getRealPath());
+
+            if ($contents === false) {
+                throw new RuntimeException('File SVG tidak dapat dibaca.');
+            }
+
+            $path = $folder.'/'.$filename;
+
+            if (! Storage::disk('public')->put($path, SvgSanitizer::sanitize($contents))) {
+                throw new RuntimeException('File SVG gagal disimpan.');
+            }
+        } else {
+            $path = $file->storeAs($folder, $filename, 'public');
+        }
 
         return [
             'path'      => $path,

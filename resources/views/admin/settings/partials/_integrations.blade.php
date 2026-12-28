@@ -61,11 +61,13 @@
                        value=""
                        autocomplete="new-password"
                        spellcheck="false"
-                       placeholder="{{ ($settings['geoapify_map_key_configured'] ?? false) ? '••••••••••••  (terisi — kosongkan untuk mempertahankan)' : 'Kosong = pakai API key di atas' }}"
+                       placeholder="{{ ($settings['geoapify_map_key_configured'] ?? false) ? '••••••••••••  (terisi — kosongkan untuk mempertahankan)' : 'Kosong = peta memakai tile OSM standar' }}"
                        class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 font-mono text-sm">
                 <p class="text-xs text-gray-500 mt-1">
                     Kunci ini <strong>terlihat oleh pengunjung</strong> di halaman properti (tile peta).
-                    Gunakan kunci terpisah yang dibatasi per domain/referrer. Biarkan kosong untuk memakai kunci di atas.
+                    Gunakan kunci terpisah yang dibatasi per domain/referrer di dashboard Geoapify.
+                    Jika kosong, peta memakai tile OpenStreetMap standar — kunci server di atas
+                    tidak pernah dikirim ke browser.
                 </p>
                 @error('geoapify_map_key')
                     <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
