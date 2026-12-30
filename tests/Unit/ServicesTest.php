@@ -426,7 +426,7 @@ class ServicesTest extends TestCase
             'author' => 'John Doe',
         ]);
 
-        $this->assertEquals('Article', $schema['@type']);
+        $this->assertEquals('BlogPosting', $schema['@type']);
         $this->assertEquals('Test Article', $schema['headline']);
         $this->assertEquals('John Doe', $schema['author']['name']);
     }
@@ -503,7 +503,7 @@ class ServicesTest extends TestCase
 
         $schema = SchemaService::postArticle($post, 'https://example.com/blog/post');
 
-        $this->assertEquals('Article', $schema['@type']);
+        $this->assertEquals('BlogPosting', $schema['@type']);
         $this->assertEquals($post->title, $schema['headline']);
         $this->assertNotSame('', $schema['description']);
         $this->assertEquals('https://example.com/blog/post', $schema['url']);
