@@ -47,13 +47,13 @@
     <div class="relative aspect-[16/10] bg-gray-200 dark:bg-gray-700 overflow-hidden shrink-0">
         @if ($property->featuredImage)
             <x-media-image :media="$property->featuredImage"
-                           :alt="trim((string) ($property->featuredImage->alt ?? '')) ?: $property->name . ' — foto 1'"
+                           :alt="$property->photoAlt($property->featuredImage->alt)"
                            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                            loading="lazy"/>
         @elseif ($property->photos->isNotEmpty() && $property->photos->first()->media)
             <x-media-image :media="$property->photos->first()->media"
-                           :alt="trim((string) ($property->photos->first()->media->alt ?? '')) ?: $property->name . ' — foto 1'"
+                           :alt="$property->photoAlt($property->photos->first()->media->alt, $property->photos->first()->category)"
                            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                            loading="lazy"/>

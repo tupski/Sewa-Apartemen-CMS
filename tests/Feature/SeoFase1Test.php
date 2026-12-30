@@ -165,7 +165,7 @@ class SeoFase1Test extends TestCase
         $this->assertStringNotContainsString('<changefreq>', $xml);
         $this->assertStringNotContainsString('<priority>', $xml);
 
-        $dom = new \DOMDocument();
+        $dom = new \DOMDocument;
         $this->assertTrue($dom->loadXML($xml), 'Sitemap XML is not valid');
     }
 
@@ -216,12 +216,21 @@ class SeoFase1Test extends TestCase
             'sort_order' => 1,
         ]);
 
+        $this->assertNull(SchemaService::vacationRental($property->fresh()));
+        $urls = [$media->url];
+        foreach (['Toilet', 'Lobby', 'Bedroom', 'Building', 'Lift', 'Exterior', 'Interior'] as $i => $category) {
+            $photo = $media->replicate();
+            $photo->filename = 'photo-'.$i.'.jpg';
+            $photo->save();
+            $urls[] = $photo->url;
+            $property->photos()->create(['media_id' => $photo->id, 'category' => $category, 'sort_order' => $i + 2]);
+        }
         $schema = SchemaService::vacationRental($property->fresh(['photos.media', 'featuredImage', 'amenities']));
 
         $this->assertNotNull($schema);
         $this->assertSame('VacationRental', $schema['@type']);
         $this->assertSame('property-'.$property->id, $schema['identifier']);
-        $this->assertSame([$media->url], $schema['image']);
+        $this->assertSame($urls, $schema['image']);
         $this->assertSame(3, $schema['containsPlace']['occupancy']['value']);
         $this->assertSame('13:00', $schema['checkinTime']);
         $this->assertArrayNotHasKey('aggregateRating', $schema);

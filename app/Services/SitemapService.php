@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Property;
+use App\Models\SeoMetadata;
 use Illuminate\Support\Facades\Cache;
 
 class SitemapService
@@ -17,7 +18,7 @@ class SitemapService
      */
     public function generate(): string
     {
-        return Cache::remember('sitemap.xml', 86400, fn (): string => $this->buildXml());
+        return Cache::remember('sitemap.xml', fn (): int => Post::indexCacheSeconds(), fn (): string => $this->buildXml());
     }
 
     /**
@@ -63,26 +64,30 @@ class SitemapService
     protected function collectUrls(): array
     {
         $properties = Property::published()
-            ->with(['featuredImage', 'photos.media'])
+            ->with(['featuredImage', 'photos.media', 'seo'])
             ->orderBy('order')
             ->orderBy('name')
-            ->get();
-        $posts = Post::published()->orderByDesc('published_at')->get();
-        $pages = Page::published()->get();
+            ->get()->filter(fn (Property $p): bool => SeoMetadata::includesUrl($p->seo, route('properties.public.show', $p)));
+        $posts = Post::published()->with('seo')->orderByDesc('published_at')->get()
+            ->filter(fn (Post $p): bool => SeoMetadata::includesUrl($p->seo, route('blog.show', $p->slug)));
+        $pages = Page::published()->with('seo')->where('is_homepage', false)->get()
+            ->filter(fn (Page $p): bool => SeoMetadata::includesUrl($p->seo, url('/'.$p->slug)));
 
         $propertyLastmod = $this->newestLastmod($properties);
         $postLastmod = $this->newestLastmod($posts);
-        $homeLastmod = collect([$propertyLastmod, $postLastmod, $this->newestLastmod($pages)])
+        $homeLastmod = collect([$propertyLastmod, $postLastmod])
             ->filter()
             ->max();
 
-        $urls = [
-            ['loc' => route('home'), 'lastmod' => $homeLastmod],
-            ['loc' => route('properties.public.index'), 'lastmod' => $propertyLastmod],
-            ['loc' => route('blog.index'), 'lastmod' => $postLastmod],
-            ['loc' => route('promotions'), 'lastmod' => $homeLastmod],
-            ['loc' => route('contact'), 'lastmod' => $homeLastmod],
-        ];
+        $urls = [];
+        foreach (SeoService::publicSystemUrls() as $key => $loc) {
+            $urls[] = ['loc' => $loc, 'lastmod' => match ($key) {
+                'home' => $homeLastmod,
+                'properties.index' => $propertyLastmod,
+                'blog.index' => $postLastmod,
+                default => null,
+            }];
+        }
 
         foreach ($properties as $property) {
             $urls[] = [

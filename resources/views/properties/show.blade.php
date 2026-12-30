@@ -8,11 +8,10 @@
     $displayMode = \App\Services\SettingsService::get('booking_display_mode', 'both');
     $whatsappNumber = \App\Services\SettingsService::get('whatsapp_default', '');
     $photos = $property->photos;
-    $featuredImageAlt = trim((string) ($property->featuredImage?->alt ?? '')) ?: $property->name . ' — foto 1';
+    $featuredImageAlt = $property->photoAlt($property->featuredImage?->alt);
     // Flat list of photos with category info (used by the lightbox).
     $photoGallery = $photos->filter(fn ($p) => $p->media?->url)->values()->map(function ($p, $index) use ($property) {
-        $mediaAlt = trim((string) ($p->media?->alt ?? ''));
-        $photoAlt = $mediaAlt !== '' ? $mediaAlt : $property->name . ' — foto ' . ($index + 1);
+        $photoAlt = $property->photoAlt($p->media?->alt, $p->category, $index + 1);
 
         return [
             'url'      => $p->media->url,
@@ -304,6 +303,9 @@
             </a>
             <div class="flex items-start justify-between gap-4">
                 <h1 class="text-2xl md:text-3xl font-extrabold text-gray-900 dark:text-white">{{ $property->name }}</h1>
+                @if ($property->max_guests > 0)
+                    <p>{{ __('prop.max_guests') }} · {{ $property->max_guests }}</p>
+                @endif
                 {{-- Desktop Share button (near title actions) --}}
                 <button type="button"
                         x-data

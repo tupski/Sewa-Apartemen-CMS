@@ -22,7 +22,13 @@
                                     </a>
                                 @endif
                                 <span>{{ $post->published_at?->format('M d, Y') }}</span>
-                                <span>{{ __('blog.by') }} {{ $post->author->name ?? __('blog.unknown_author') }}</span>
+                                <span>{{ __('blog.by') }}
+                                    @if ($post->author)
+                                        <a class="hover:underline" rel="author" href="{{ route('author.show', Str::slug($post->author->name).'-'.$post->author->id) }}">{{ $post->author->name }}</a>
+                                    @else
+                                        {{ __('blog.unknown_author') }}
+                                    @endif
+                                </span>
                             </div>
 
                             <h1 class="text-3xl md:text-4xl font-bold leading-tight text-gray-900 dark:text-white mb-6">{{ $post->title }}</h1>

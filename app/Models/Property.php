@@ -292,6 +292,12 @@ class Property extends Model
      */
     public function lowestPriceToday(): ?float
     {
+        return $this->startingRateToday()['amount'] ?? null;
+    }
+
+    /** @return array{amount:float, duration:string}|null */
+    public function startingRateToday(): ?array
+    {
         $isWeekend = $this->isWeekendDay(Carbon::now()->setTimezone('Asia/Jakarta')->dayOfWeek);
         $suffix = $isWeekend ? '_we' : '_wd';
         $otherSuffix = $isWeekend ? '_wd' : '_we';
@@ -310,18 +316,29 @@ class Property extends Model
                     $v = (float) ($this->priceFor($type, $base.$otherSuffix) ?? 0);
                 }
                 if ($v > 0) {
-                    $rates[] = $v;
+                    $rates[$base] = min($rates[$base] ?? $v, $v);
                 }
             }
             foreach ($flatKeys as $key) {
                 $v = $this->priceFor($type, $key);
                 if ($v !== null && $v > 0) {
-                    $rates[] = $v;
+                    $rates[$key] = min($rates[$key] ?? $v, $v);
                 }
             }
         }
 
-        return $rates ? min($rates) : null;
+        if (! $rates) {
+            return null;
+        }
+        asort($rates);
+        $key = array_key_first($rates);
+
+        return ['amount' => $rates[$key], 'duration' => match ($key) {
+            'night' => __('prop.per_night'),
+            'weekly' => __('prop.per_week'),
+            'monthly' => __('prop.per_month'),
+            default => '/'.__('booking.hours_count', ['count' => substr($key, 1)]),
+        }];
     }
 
     /**
@@ -501,8 +518,26 @@ class Property extends Model
     }
 
     /**
-     * Get the SEO metadata for the property.
+     * Keep descriptive alt text and contextualize category labels.
      */
+    public function photoAlt(?string $alt, ?string $category = null, int $position = 1): string
+    {
+        $alt = trim((string) $alt);
+        $generic = ['exterior', 'building', 'lobby', 'lift', 'bedroom', 'toilet', 'swimming pool', 'interior', 'bathroom', 'kamar tidur', 'lobi', 'other', 'others'];
+        if ($alt !== '' && ! in_array(strtolower($alt), $generic, true)) {
+            return $alt;
+        }
+        $context = $alt ?: trim((string) $category);
+        if ($alt === '' && $position > 1 && ! in_array(strtolower($context), ['', 'other', 'others'], true)) {
+            $context .= ' ('.__('seo.photo', ['number' => $position]).')';
+        }
+        if (in_array(strtolower($context), ['', 'other', 'others'], true)) {
+            $context = __('seo.photo', ['number' => $position]);
+        }
+
+        return $this->name.' — '.$context;
+    }
+
     public function seo()
     {
         return $this->morphOne(SeoMetadata::class, 'seoable');

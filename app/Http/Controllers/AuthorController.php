@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Models\Post;
 use App\Models\User;
 use App\Services\SchemaService;
@@ -25,6 +26,9 @@ class AuthorController extends Controller
             ->latest('published_at')
             ->paginate(9);
 
+        abort_if($posts->total() === 0, 404);
+        $topics = Category::whereHas('posts', fn ($query) => $query->published()->where('user_id', $author->id))
+            ->orderBy('name')->limit(6)->get(['name', 'slug']);
         $url = route('author.show', Str::slug($author->name).'-'.$author->id);
         $seo = SeoService::forSystemPage(
             'author',
@@ -41,6 +45,7 @@ class AuthorController extends Controller
                     'url' => $url,
                     'mainEntity' => [
                         '@type' => 'Person',
+                        '@id' => $url.'#person',
                         'name' => $author->name,
                         'url' => $url,
                     ],
@@ -53,6 +58,10 @@ class AuthorController extends Controller
             ]],
         );
 
-        return view('blog.author', compact('author', 'posts', 'seo'));
+        if ($posts->isEmpty()) {
+            $seo['robots'] = 'noindex, follow';
+        }
+
+        return view('blog.author', compact('author', 'posts', 'seo', 'topics'));
     }
 }

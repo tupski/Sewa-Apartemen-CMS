@@ -30,6 +30,14 @@ class Post extends Model
         'published_at' => 'datetime',
     ];
 
+    /** Expire public indexes when a scheduled article becomes visible. */
+    public static function indexCacheSeconds(): int
+    {
+        $next = static::where('status', 'published')->where('published_at', '>', now())->min('published_at');
+
+        return $next ? max(1, min(86400, now()->setDateTimeFrom($next)->timestamp - now()->timestamp)) : 86400;
+    }
+
     public function author()
     {
         return $this->belongsTo(User::class, 'user_id');

@@ -18,7 +18,7 @@
     <meta name="theme-color" content="{{ \App\Services\SettingsService::get('primary_color', '#ffffff') }}">
 
     @php
-        $siteName = \App\Services\SettingsService::get('site_name', config('app.name', 'Kakarama Room'));
+        $siteName = \App\Services\SettingsService::get('site_name', config('app.name', ''));
         $siteDescription = \App\Services\SettingsService::get('site_description', '');
         $footerAbout = \App\Services\SettingsService::get('footer_about', '');
         $siteLogo = \App\Services\SettingsService::get('site_logo', '');

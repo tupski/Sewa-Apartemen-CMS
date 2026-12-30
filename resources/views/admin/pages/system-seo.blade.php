@@ -44,10 +44,10 @@
                             <li><code>:name</code> — nama apartemen</li>
                             <li><code>:city</code> — kota</li>
                             <li><code>:province</code> — provinsi</li>
-                            <li><code>:price</code> — harga terendah (mis. "Rp 150.000")</li>
+                            <li><code>:price:duration</code> — {{ __('seo.rate_hint') }}</li>
                         </ul>
                         <p class="mt-2 text-xs">
-                            Contoh: <code class="font-mono">Sewa :name :city Harian — Mulai :price</code>.
+                            Contoh: <code class="font-mono">Sewa :name :city — Mulai :price:duration</code>.
                             SEO per-apartemen di halaman edit properti selalu menang atas template ini.
                         </p>
                     </div>

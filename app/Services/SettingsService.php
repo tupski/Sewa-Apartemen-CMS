@@ -12,8 +12,7 @@ class SettingsService
     /**
      * Get a setting value by key.
      *
-     * @param string $key
-     * @param mixed $default
+     * @param  mixed  $default
      * @return mixed
      */
     public static function get(string $key, $default = null)
@@ -28,10 +27,7 @@ class SettingsService
     /**
      * Set a setting value.
      *
-     * @param string $key
-     * @param mixed $value
-     * @param string $group
-     * @return void
+     * @param  mixed  $value
      */
     public static function set(string $key, $value, string $group = 'general'): void
     {
@@ -50,15 +46,12 @@ class SettingsService
         );
 
         self::clearCache();
-        // Brand/contact settings are baked into the cached /llms.txt.
-        Cache::forget(LlmsTxtService::CACHE_KEY);
     }
 
     /**
      * Get all settings as an array.
      *
-     * @param string|null $group Optional group filter
-     * @return array
+     * @param  string|null  $group  Optional group filter
      */
     public static function all(?string $group = null): array
     {
@@ -75,8 +68,6 @@ class SettingsService
 
     /**
      * Load settings into cache.
-     *
-     * @return void
      */
     protected static function loadCache(): void
     {
@@ -87,20 +78,19 @@ class SettingsService
 
     /**
      * Clear settings cache.
-     *
-     * @return void
      */
     public static function clearCache(): void
     {
         self::$cache = null;
         Cache::forget('settings');
+        Cache::forget('sitemap.xml');
+        Cache::forget(LlmsTxtService::CACHE_KEY);
     }
 
     /**
      * Determine the type of a value.
      *
-     * @param mixed $value
-     * @return string
+     * @param  mixed  $value
      */
     protected static function determineType($value): string
     {
@@ -119,9 +109,6 @@ class SettingsService
 
     /**
      * Check if a setting exists.
-     *
-     * @param string $key
-     * @return bool
      */
     public static function has(string $key): bool
     {

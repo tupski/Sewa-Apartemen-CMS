@@ -64,7 +64,7 @@ class ContactController extends Controller
         ]);
 
         $contactEmail = trim((string) SettingsService::get('contact_email', ''));
-        $siteName = SettingsService::get('site_name', config('app.name', 'Kakarama Room'));
+        $siteName = SettingsService::get('site_name', config('app.name', ''));
 
         $body = "Name: {$validated['name']}\n"
             ."Email: {$validated['email']}\n"

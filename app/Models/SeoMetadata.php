@@ -2,12 +2,30 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Services\LlmsTxtService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 class SeoMetadata extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        $invalidate = static function (): void {
+            Cache::forget('sitemap.xml');
+            Cache::forget(LlmsTxtService::CACHE_KEY);
+        };
+        static::saved($invalidate);
+        static::deleted($invalidate);
+    }
+
+    public static function includesUrl(?self $seo, string $url): bool
+    {
+        return ! $seo || ($seo->index_status && (! $seo->canonical_url
+            || rtrim($seo->canonical_url, '/') === rtrim($url, '/')));
+    }
 
     /**
      * The attributes that are mass assignable.

@@ -1,4 +1,10 @@
 {
+    "seo.rate_hint": "today’s starting price with rental duration",
+    "seo.photo": "photo :number",
+    "seo.rental": "Rent :name",
+    "seo.location": "in :city",
+    "seo.starting": "From :rate.",
+    "seo.author": ":count articles by :name on :site.",
     "Not a git repository — the .git directory was not found on the server.": "Not a git repository — the .git directory was not found on the server.",
     "Git reported dubious repository ownership. Add the repo to git safe.directory on the server.": "Git reported dubious repository ownership. Add the repo to git safe.directory on the server.",
     "Git authentication failed. Check the deploy key or credentials on the server.": "Git authentication failed. Check the deploy key or credentials on the server.",

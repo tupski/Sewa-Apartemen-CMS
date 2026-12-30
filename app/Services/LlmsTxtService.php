@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Property;
+use App\Models\SeoMetadata;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -28,7 +29,7 @@ class LlmsTxtService
 
     public function generate(): string
     {
-        return Cache::remember(self::CACHE_KEY, 86400, fn (): string => $this->build());
+        return Cache::remember(self::CACHE_KEY, fn (): int => Post::indexCacheSeconds(), fn (): string => $this->build());
     }
 
     protected function build(): string
@@ -37,11 +38,11 @@ class LlmsTxtService
         $summary = trim((string) SettingsService::get('site_description', ''))
             ?: trim((string) SettingsService::get('site_tagline', ''));
 
-        $properties = Property::published()
+        $properties = Property::published()->with('seo')
             ->orderByDesc('is_featured')
             ->orderBy('order')
             ->orderBy('name')
-            ->get();
+            ->get()->filter(fn (Property $p): bool => SeoMetadata::includesUrl($p->seo, route('properties.public.show', $p)));
 
         $lines = [];
         $lines[] = '# '.$this->escapeMarkdown($siteName);
@@ -59,11 +60,10 @@ class LlmsTxtService
 
         $lines[] = '## Halaman utama';
         $lines[] = '';
-        $lines[] = '- [Beranda]('.route('home').')';
-        $lines[] = '- [Daftar apartemen]('.route('properties.public.index').'): semua unit yang tersedia untuk disewa';
-        $lines[] = '- [Blog]('.route('blog.index').'): artikel dan panduan';
-        $lines[] = '- [Promosi]('.route('promotions').')';
-        $lines[] = '- [Kontak]('.route('contact').')';
+        $labels = ['home' => 'Beranda', 'properties.index' => 'Daftar apartemen', 'blog.index' => 'Blog', 'promotions' => 'Promosi', 'contact' => 'Kontak'];
+        foreach (SeoService::publicSystemUrls() as $key => $loc) {
+            $lines[] = '- ['.$labels[$key].']('.$loc.')';
+        }
         $lines[] = '- [Sitemap XML]('.url('/sitemap.xml').')';
         $lines[] = '';
 
@@ -81,7 +81,8 @@ class LlmsTxtService
         $posts = Post::published()
             ->orderByDesc('published_at')
             ->limit(self::MAX_POSTS)
-            ->get(['title', 'slug', 'excerpt']);
+            ->with('seo')->get(['id', 'title', 'slug', 'excerpt'])
+            ->filter(fn (Post $p): bool => SeoMetadata::includesUrl($p->seo, route('blog.show', $p->slug)));
         if ($posts->isNotEmpty()) {
             $lines[] = '## Artikel terbaru';
             $lines[] = '';
@@ -98,7 +99,8 @@ class LlmsTxtService
         $pages = Page::published()
             ->where('is_homepage', false)
             ->orderBy('title')
-            ->get(['title', 'slug']);
+            ->with('seo')->get(['id', 'title', 'slug'])
+            ->filter(fn (Page $p): bool => SeoMetadata::includesUrl($p->seo, url('/'.$p->slug)));
         if ($pages->isNotEmpty()) {
             $lines[] = '## Halaman';
             $lines[] = '';

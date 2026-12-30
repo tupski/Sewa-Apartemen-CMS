@@ -230,14 +230,14 @@
                                                 <div class="relative aspect-[4/3] bg-gray-200">
                                                     @if ($property->featuredImage)
                                                         <x-media-image :media="$property->featuredImage"
-                                                                       :alt="trim((string) ($property->featuredImage->alt ?? '')) ?: $property->name . ' — foto 1'"
+                                                                       :alt="$property->photoAlt($property->featuredImage->alt)"
                                                                        :eager="$lcpImage"
                                                                        sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
                                                                        draggable="false"
                                                                        class="w-full h-full object-cover group-hover:scale-105 transition duration-500"/>
                                                     @elseif ($property->photos->isNotEmpty() && $property->photos->first()->media)
                                                         <x-media-image :media="$property->photos->first()->media"
-                                                                       :alt="trim((string) ($property->photos->first()->media->alt ?? '')) ?: $property->name . ' — foto 1'"
+                                                                       :alt="$property->photoAlt($property->photos->first()->media->alt, $property->photos->first()->category)"
                                                                        :eager="$lcpImage"
                                                                        sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
                                                                        draggable="false"
@@ -355,13 +355,13 @@
                                 <div class="relative aspect-[4/3] bg-gray-200">
                                     @if ($property->featuredImage)
                                         <x-media-image :media="$property->featuredImage"
-                                                       :alt="trim((string) ($property->featuredImage->alt ?? '')) ?: $property->name . ' — foto 1'"
+                                                       :alt="$property->photoAlt($property->featuredImage->alt)"
                                                        :eager="$lcpImage"
                                                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                                                        class="w-full h-full object-cover group-hover:scale-105 transition duration-500"/>
                                     @elseif ($property->photos->isNotEmpty() && $property->photos->first()->media)
                                         <x-media-image :media="$property->photos->first()->media"
-                                                       :alt="trim((string) ($property->photos->first()->media->alt ?? '')) ?: $property->name . ' — foto 1'"
+                                                       :alt="$property->photoAlt($property->photos->first()->media->alt, $property->photos->first()->category)"
                                                        :eager="$lcpImage"
                                                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                                                        class="w-full h-full object-cover group-hover:scale-105 transition duration-500"/>

@@ -6,8 +6,15 @@
             <div class="mb-8">
                 <h1 class="text-3xl font-bold text-gray-900 dark:text-white">Artikel oleh {{ $author->name }}</h1>
                 <p class="mt-2 text-gray-600 dark:text-gray-300 max-w-3xl">
-                    Semua artikel yang ditulis oleh {{ $author->name }}.
+                    {{ __('seo.author', ['count' => $posts->total(), 'name' => $author->name, 'site' => $seo['site_name']]) }}
                 </p>
+                @if ($topics->isNotEmpty())
+                    <ul class="mt-3 flex flex-wrap gap-3">
+                        @foreach ($topics as $topic)
+                            <li><a class="underline" href="{{ route('blog.category', $topic->slug) }}">{{ $topic->name }}</a></li>
+                        @endforeach
+                    </ul>
+                @endif
             </div>
 
             @if ($posts->count() > 0)

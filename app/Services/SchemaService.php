@@ -21,7 +21,7 @@ class SchemaService
             SettingsService::get('social_twitter', ''),
             SettingsService::get('social_linkedin', ''),
             SettingsService::get('social_youtube', ''),
-        ]));
+        ], static fn ($url): bool => is_string($url) && preg_match('~^https?://~i', $url) && filter_var($url, FILTER_VALIDATE_URL)));
 
         $schema = [
             '@context' => 'https://schema.org',
@@ -46,12 +46,10 @@ class SchemaService
                 '@type' => 'ContactPoint',
                 'telephone' => $phone,
                 'contactType' => 'customer service',
-                'areaServed' => 'ID',
-                'availableLanguage' => ['id'],
             ];
         }
         $email = trim((string) SettingsService::get('contact_email', ''));
-        if ($email !== '') {
+        if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $schema['email'] = $email;
         }
         $address = trim((string) SettingsService::get('contact_address', ''));
@@ -59,7 +57,6 @@ class SchemaService
             $schema['address'] = [
                 '@type' => 'PostalAddress',
                 'streetAddress' => $address,
-                'addressCountry' => 'ID',
             ];
         }
 
@@ -81,7 +78,7 @@ class SchemaService
             if (str_starts_with($digits, '0')) {
                 $digits = '62'.substr($digits, 1);
             }
-            if (strlen($digits) >= 9) {
+            if (preg_match('/^[1-9][0-9]{8,14}$/', $digits)) {
                 return '+'.$digits;
             }
         }
@@ -183,38 +180,6 @@ class SchemaService
     }
 
     /**
-     * Product schema for a property detail page with an AggregateOffer
-     * spanning the weekday/weekend nightly rates.
-     */
-    public static function product(Property $property, ?string $url = null): ?array
-    {
-        $range = self::nightPriceRange($property);
-        $image = $property->featuredImage?->url ?: optional($property->photos->first())->media?->url;
-        if ($range === null || ! $image || ! $property->name) {
-            return null;
-        }
-        $url ??= route('properties.public.show', $property);
-
-        return [
-            '@context' => 'https://schema.org',
-            '@type' => 'Product',
-            '@id' => $url.'#product',
-            'name' => (string) $property->name,
-            'description' => Str::limit(strip_tags((string) ($property->description ?? '')), 300),
-            'image' => [$image],
-            'brand' => ['@id' => url('/').'#organization'],
-            'offers' => [
-                '@type' => 'AggregateOffer',
-                'url' => $url,
-                'priceCurrency' => 'IDR',
-                'lowPrice' => $range['low'],
-                'highPrice' => $range['high'],
-                'availability' => 'https://schema.org/InStock',
-            ],
-        ];
-    }
-
-    /**
      * WebSite schema.
      */
     public static function website(): array
@@ -264,6 +229,19 @@ class SchemaService
         return $schema;
     }
 
+    /** @return array<string,string> */
+    private static function propertyAddress(Property $property): array
+    {
+        $fields = array_filter([
+            'streetAddress' => $property->address,
+            'addressLocality' => $property->city,
+            'addressRegion' => $property->province,
+            'postalCode' => $property->postal_code,
+        ]);
+
+        return $fields ? ['@type' => 'PostalAddress'] + $fields : [];
+    }
+
     /**
      * RealEstateListing schema for a published property.
      */
@@ -285,58 +263,17 @@ class SchemaService
             $schema['image'] = [$image];
         }
 
-        if ($property->address || $property->city || $property->province || $property->postal_code) {
-            $address = ['@type' => 'PostalAddress'];
-            if ($property->address) {
-                $address['streetAddress'] = $property->address;
-            }
-            if ($property->city) {
-                $address['addressLocality'] = $property->city;
-            }
-            if ($property->province) {
-                $address['addressRegion'] = $property->province;
-            }
-            if ($property->postal_code) {
-                $address['postalCode'] = $property->postal_code;
-            }
-            $address['addressCountry'] = 'ID';
-            $schema['address'] = $address;
-        }
-
-        if ($property->latitude !== null && $property->longitude !== null) {
-            $schema['geo'] = [
-                '@type' => 'GeoCoordinates',
-                'latitude' => (float) $property->latitude,
-                'longitude' => (float) $property->longitude,
+        if ($address = self::propertyAddress($property)) {
+            $schema['mainEntity'] = [
+                '@type' => 'Place',
+                '@id' => $url.'#place',
+                'name' => $property->name,
+                'address' => $address,
             ];
         }
 
-        $lowestPrice = $property->lowestPrice();
-        if ($lowestPrice !== null && $lowestPrice > 0) {
-            $schema['offers'] = [
-                '@type' => 'Offer',
-                'url' => $url,
-                'price' => $lowestPrice,
-                'priceCurrency' => 'IDR',
-                'availability' => 'https://schema.org/InStock',
-            ];
-        }
-
-        if ($property->amenities->isNotEmpty()) {
-            $schema['amenityFeature'] = $property->amenities
-                ->map(fn ($amenity): array => [
-                    '@type' => 'LocationFeatureSpecification',
-                    'name' => (string) $amenity->name,
-                    'value' => true,
-                ])->values()->all();
-        }
-
-        if ($label = self::priceRangeLabel($property)) {
-            $schema['priceRange'] = $label;
-        }
-        if ($phone = self::telephone()) {
-            $schema['telephone'] = $phone;
-        }
+        $schema['breadcrumb'] = ['@id' => $url.'#breadcrumb'];
+        $schema['isPartOf'] = ['@id' => url('/').'#website'];
 
         return $schema;
     }
@@ -345,13 +282,8 @@ class SchemaService
      * VacationRental schema for a published property, or null when the
      * listing lacks Google's required data.
      *
-     * Google requires name, a stable identifier, image, geo coordinates, and
-     * containsPlace.occupancy.value (max guests). Emitting the type without
-     * those is ineligible noise, so listings missing max_guests, a photo, or
-     * coordinates keep only the RealEstateListing schema. Eligibility for
-     * Google's vacation-rental display additionally needs Hotel Center /
-     * early-adopter access and at least 8 photos — this markup is correct
-     * structured data either way, not a promise of a rich result.
+     * Eight distinct URLs are necessary but do not prove photo coverage,
+     * coordinate accuracy or Google integration eligibility.
      * No rating/review is ever invented: the CMS stores none.
      */
     public static function vacationRental(Property $property, ?string $url = null): ?array
@@ -366,16 +298,18 @@ class SchemaService
             ->all();
 
         if (! $property->name
-            || $images === []
+            || $property->status !== 'published'
+            || count($images) < 8
+            || abs((float) $property->latitude) > 90
+            || abs((float) $property->longitude) > 180
             || $property->latitude === null
             || $property->longitude === null
-            || ! $property->max_guests) {
+            || $property->max_guests < 1) {
             return null;
         }
 
         $accommodation = [
             '@type' => 'Accommodation',
-            'additionalType' => 'EntirePlace',
             'occupancy' => [
                 '@type' => 'QuantitativeValue',
                 'value' => (int) $property->max_guests,
@@ -411,21 +345,7 @@ class SchemaService
             'containsPlace' => $accommodation,
         ];
 
-        if ($property->address || $property->city || $property->province || $property->postal_code) {
-            $address = ['@type' => 'PostalAddress'];
-            if ($property->address) {
-                $address['streetAddress'] = $property->address;
-            }
-            if ($property->city) {
-                $address['addressLocality'] = $property->city;
-            }
-            if ($property->province) {
-                $address['addressRegion'] = $property->province;
-            }
-            if ($property->postal_code) {
-                $address['postalCode'] = $property->postal_code;
-            }
-            $address['addressCountry'] = 'ID';
+        if ($address = self::propertyAddress($property)) {
             $schema['address'] = $address;
         }
 
@@ -436,20 +356,6 @@ class SchemaService
             $schema['checkoutTime'] = (string) $property->checkout_time;
         }
 
-        $lowestPrice = $property->lowestPrice();
-        if ($lowestPrice !== null && $lowestPrice > 0) {
-            $schema['offers'] = [
-                '@type' => 'Offer',
-                'url' => $url,
-                'price' => $lowestPrice,
-                'priceCurrency' => 'IDR',
-                'availability' => 'https://schema.org/InStock',
-            ];
-        }
-
-        if ($label = self::priceRangeLabel($property)) {
-            $schema['priceRange'] = $label;
-        }
         if ($phone = self::telephone()) {
             $schema['telephone'] = $phone;
         }
@@ -469,7 +375,6 @@ class SchemaService
                 'name' => (string) $voucher->name,
                 'description' => (string) $voucher->code,
                 'url' => $url,
-                'availability' => 'https://schema.org/InStock',
             ];
             if ($voucher->valid_until) {
                 $offer['validThrough'] = $voucher->valid_until->toDateString();
@@ -492,37 +397,13 @@ class SchemaService
      */
     public static function contactPage(string $name, string $description, string $url): array
     {
-        $organization = self::organization();
-        $contactPoint = ['@type' => 'ContactPoint', 'contactType' => 'customer service'];
-        $email = trim((string) SettingsService::get('contact_email', ''));
-        $phone = trim((string) SettingsService::get('contact_phone', ''));
-
-        if ($email !== '') {
-            $contactPoint['email'] = $email;
-        }
-        if ($phone !== '') {
-            $contactPoint['telephone'] = $phone;
-        }
-        if (count($contactPoint) > 2) {
-            $organization['contactPoint'] = $contactPoint;
-        }
-
-        $address = trim((string) SettingsService::get('contact_address', ''));
-        if ($address !== '') {
-            $organization['address'] = [
-                '@type' => 'PostalAddress',
-                'streetAddress' => $address,
-                'addressCountry' => 'ID',
-            ];
-        }
-
         return [
             '@context' => 'https://schema.org',
             '@type' => 'ContactPage',
             'name' => $name,
             'description' => Str::limit(strip_tags($description), 300),
             'url' => $url,
-            'mainEntity' => $organization,
+            'mainEntity' => ['@id' => url('/').'#organization'],
         ];
     }
 
@@ -542,6 +423,7 @@ class SchemaService
                 ? route('author.show', Str::slug($post->author->name).'-'.$post->author->id)
                 : null,
         ]);
+        $schema['@id'] = $url.'#article';
         $schema['url'] = $url;
         $schema['mainEntityOfPage'] = ['@type' => 'WebPage', '@id' => $url];
         $schema['publisher'] = ['@id' => url('/').'#organization'];
@@ -566,7 +448,7 @@ class SchemaService
             ->filter()
             ->values();
         if ($about->isNotEmpty()) {
-            $schema['about'] = $about->all();
+            $schema['about'] = $about->map(fn (string $name): array => ['@type' => 'Thing', 'name' => $name])->all();
         }
 
         return $schema;
@@ -597,6 +479,7 @@ class SchemaService
         return [
             '@context' => 'https://schema.org',
             '@type' => 'BreadcrumbList',
+            '@id' => $listItems[array_key_last($listItems)]['item'].'#breadcrumb',
             'itemListElement' => $listItems,
         ];
     }
@@ -623,6 +506,7 @@ class SchemaService
         if (! empty($data['author'])) {
             $schema['author'] = ['@type' => 'Person', 'name' => $data['author']];
             if (! empty($data['authorUrl'])) {
+                $schema['author']['@id'] = $data['authorUrl'].'#person';
                 $schema['author']['url'] = $data['authorUrl'];
             }
         }
