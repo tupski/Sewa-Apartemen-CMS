@@ -44,6 +44,12 @@ class BinaryDiscoveryTest extends TestCase
     {
         $path = $this->tmp.'/'.$relative;
         File::ensureDirectoryExists(dirname($path));
+        if (PHP_OS_FAMILY === 'Windows') {
+            $path .= '.exe';
+            copy(PHP_BINARY, $path);
+
+            return $path;
+        }
         file_put_contents($path, "#!/bin/sh\nexit 0\n");
         chmod($path, 0755);
 

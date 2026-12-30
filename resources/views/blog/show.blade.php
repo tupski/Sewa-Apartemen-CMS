@@ -131,8 +131,8 @@
 
                     <!-- Related Posts -->
                     @if($relatedPosts->count() > 0)
-                        <div class="mt-8">
-                            <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-4">{{ __('blog.related') }}</h3>
+                        <section class="mt-8" aria-labelledby="related-heading">
+                            <h3 id="related-heading" class="text-xl font-bold text-gray-800 dark:text-white mb-4">{{ __('blog.related') }}</h3>
                             <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
                                 @foreach($relatedPosts as $relatedPost)
                                     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden hover:shadow-md transition">
@@ -154,7 +154,7 @@
                                     </div>
                                 @endforeach
                             </div>
-                        </div>
+                        </section>
                     @endif
 
                     <!-- Back Link -->
