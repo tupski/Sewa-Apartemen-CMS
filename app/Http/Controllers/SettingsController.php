@@ -6,6 +6,7 @@ use App\Console\Commands\CheckForGitUpdates;
 use App\Services\BackupService;
 use App\Services\GeoapifyService;
 use App\Services\GitService;
+use App\Services\InstalledLockGuard;
 use App\Services\MapSettingsService;
 use App\Services\PostUpdateActionService;
 use App\Services\SettingsService;
@@ -808,12 +809,20 @@ class SettingsController extends Controller
             $output = $this->runGit(['pull', '--ff-only', 'origin', $targetBranch], $cwd, true, true);
             $after = trim($this->runGit(['rev-parse', 'HEAD'], $cwd));
 
+            // Pengaman insiden v1.2.1: pull bisa menghapus installed.lock
+            // di instalasi lama (file itu dulu ter-track git). Bila situs
+            // terbukti sudah terinstall, buat ulang lock-nya sekarang juga
+            // sebelum request berikutnya me-redirect semua ke /install.
+            $lockRestored = ! file_exists(storage_path('installed.lock'))
+                && app(InstalledLockGuard::class)->ensureLock();
+
             return response()->json([
                 'success' => true,
                 'branch' => $targetBranch,
                 'output' => trim($checkoutOutput."\n".$output),
                 // Derived from the files the pull actually changed, so the UI can
                 // show ONLY the post-update buttons that are required.
+                'installed_lock_restored' => $lockRestored,
                 'needed_actions' => $before === $after
                     ? []
                     : $this->postUpdateActions->detect($this->changedFiles($before, $after, $cwd)),

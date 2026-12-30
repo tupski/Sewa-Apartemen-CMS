@@ -830,5 +830,6 @@
     "Peringatan:": "Warning:",
     "Update akan diarahkan ke branch": "The update will target branch",
     "bukan main. Kode yang berjalan di server akan berpindah ke branch tersebut. Pilih main lagi untuk kembali.": "not main. The code running on the server will switch to that branch. Choose main again to return.",
-    "Branch tidak ditemukan di remote. Pilih branch dari daftar Advanced.": "Branch not found on the remote. Choose a branch from the Advanced list."
+    "Branch tidak ditemukan di remote. Pilih branch dari daftar Advanced.": "Branch not found on the remote. Choose a branch from the Advanced list.",
+    " — server tidak mengembalikan data yang diharapkan. Muat ulang halaman ini; bila tetap gagal, periksa log aplikasi di server atau jalankan perintahnya manual lewat terminal.": " — the server did not return the expected data. Reload this page; if it keeps failing, check the application log on the server or run the command manually in a terminal."
 }

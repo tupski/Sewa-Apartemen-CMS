@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\InstalledLockGuard;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -51,8 +52,11 @@ class CheckInstalled
             return $next($request);
         }
 
-        // Require installation lock for all other routes
-        if (! file_exists(storage_path('installed.lock'))) {
+        // Require installation lock for all other routes. Bila lock hilang
+        // (mis. terhapus git pull di instalasi lama) padahal database
+        // membuktikan instalasi sudah selesai, buat ulang lock-nya dan
+        // lanjutkan — jangan down-kan situs yang sehat.
+        if (! app(InstalledLockGuard::class)->ensureLock()) {
             return redirect('/install');
         }
 
