@@ -27,8 +27,55 @@ in an italic line beneath it._
 
 ## [Unreleased]
 
-_Belum ada perubahan sejak 1.2.0._
-_No changes yet since 1.2.0._
+_Belum ada perubahan sejak 1.2.1._
+_No changes yet since 1.2.1._
+
+---
+
+## [1.2.1] - 2026-12-30
+
+Rilis perbaikan installer dari smoke test fresh install: endpoint installer
+kini benar-benar terkunci sesudah terinstall, migrasi installer masuk ke
+database MySQL dari form (bukan koneksi lama), `installed.lock` tidak lagi
+ikut ter-commit, dan pintu `/install` tidak lagi ketelan halaman CMS.
+_Patch release fixing the installer after a fresh-install smoke test:
+installer endpoints are now truly locked once installed, installer
+migrations run against the MySQL database from the form (not the previous
+connection), `installed.lock` is no longer committed, and `/install` is no
+longer swallowed by the CMS page catch-all._
+
+### Fixed
+
+- **Installer terkunci penuh sesudah terinstall**: middleware
+  `PreventAccessWhenInstalled` kini dipasang di semua route installer,
+  jadi POST langsung seperti `/install/admin` dan `/install/finish`
+  menolak 403 dan tidak bisa lagi membuat super-admin baru tanpa login.
+  _**Installer fully locked once installed**: the
+  `PreventAccessWhenInstalled` middleware now guards every installer
+  route, so direct POSTs such as `/install/admin` and `/install/finish`
+  return 403 and can no longer create a new super-admin unauthenticated._
+- **Migrasi installer memakai MySQL dari form**: koneksi default diarahkan
+  ke `mysql` saat langkah database dan pemulihan config, dan langkah
+  finish menulis `DB_CONNECTION=mysql` ke `.env`. Sebelumnya migrasi bisa
+  masuk ke SQLite dari `.env.example` dan situs hasil install error 500.
+  _**Installer migrations use the form's MySQL**: the default connection is
+  switched to `mysql` during the database step and config restore, and the
+  finish step writes `DB_CONNECTION=mysql` to `.env`. Previously migrations
+  could land in the SQLite database from `.env.example`, leaving the
+  installed site returning 500._
+- **`/install` membuka installer**: slug `install` dikecualikan dari
+  catch-all halaman CMS, jadi `/install` redirect ke langkah 1.
+  _**`/install` opens the installer**: the `install` slug is excluded from
+  the CMS page catch-all, so `/install` redirects to step 1._
+
+### Removed
+
+- **`storage/installed.lock` dari repo**: file penanda terinstall tidak
+  lagi ikut ter-commit, jadi clone/ZIP bersih tidak lagi dianggap sudah
+  terinstall.
+  _**`storage/installed.lock` from the repository**: the installed marker
+  is no longer committed, so a clean clone/ZIP is no longer mistaken for
+  an already-installed site._
 
 ---
 

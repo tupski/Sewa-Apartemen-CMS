@@ -13,7 +13,7 @@ _Semantic Versioning — single source of truth for the version number in `confi
 **Satu-satunya tempat** nomor versi ditulis: [`config/artivo.php`](../config/artivo.php:21):
 
 ```php
-'version' => '1.2.0',
+'version' => '1.2.1',
 ```
 
 Baca di mana saja (termasuk Blade, controller, service) dengan:
