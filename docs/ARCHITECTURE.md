@@ -12,7 +12,7 @@ _Overview of the **Artivo CMS** architecture — a Laravel-based apartment renta
 
 - **Tipe**: CMS rental apartemen multi-bahasa — situs web properti dengan sistem booking, blog, dan CMS halaman.
 - **Model deploy**: satu instalasi = satu klien; tidak ada multi-tenancy, tidak ada field `tenant_id`.
-- **Versi**: `1.2.1`, dibaca via `config('artivo.version')` dari [`config/artivo.php`](../config/artivo.php:21).
+- **Versi**: `1.2.2`, dibaca via `config('artivo.version')` dari [`config/artivo.php`](../config/artivo.php:21).
 
 ## Tumpukan Teknologi / _Technology Stack_
 

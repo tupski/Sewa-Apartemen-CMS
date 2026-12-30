@@ -27,8 +27,43 @@ in an italic line beneath it._
 
 ## [Unreleased]
 
-_Belum ada perubahan sejak 1.2.1._
-_No changes yet since 1.2.1._
+_Belum ada perubahan sejak 1.2.2._
+_No changes yet since 1.2.2._
+
+---
+
+## [1.2.2] - 2026-12-30
+
+Rilis pengaman sesudah insiden update v1.2.1: di instalasi lama,
+`storage/installed.lock` masih ter-track git, sehingga pull update ikut
+menghapusnya di server dan situs sehat ter-redirect ke installer.
+_Patch release guarding against the v1.2.1 update incident: on older
+installations `storage/installed.lock` was still tracked by git, so pulling
+the update deleted it on the server and a healthy site was redirected to
+the installer._
+
+### Fixed
+
+- **installed.lock dibuat ulang otomatis**: sesudah `git pull` sukses dari
+  dashboard, dan pada request biasa bila lock hilang, aplikasi membuktikan
+  instalasi sudah selesai dari database (tabel `settings` + `users` terisi,
+  tidak ada proses installer berjalan) lalu membuat ulang lock-nya. Situs
+  yang sudah jalan tidak lagi down hanya karena lock terhapus, dan endpoint
+  installer tetap terkunci 403. Fresh install yang sedang berjalan tidak
+  ikut terkunci.
+  _**installed.lock is restored automatically**: after a successful dashboard
+  `git pull`, and on ordinary requests when the lock is missing, the app
+  proves the installation is complete from the database (`settings` +
+  `users` tables populated, no installer in progress) and recreates the
+  lock. A running site no longer goes down just because the lock was
+  deleted, installer endpoints stay locked with 403, and a fresh install in
+  progress is not locked out._
+- **Pesan error Version Control lebih manusiawi**: respons server yang bukan
+  JSON tidak lagi menempelkan potongan HTML/CSS halaman error ke pesan;
+  cukup status HTTP dan arahan tindak lanjut.
+  _**Friendlier Version Control errors**: a non-JSON server response no
+  longer pastes a chunk of the HTML/CSS error page into the message; just
+  the HTTP status and what to do next._
 
 ---
 
