@@ -469,6 +469,8 @@ class GitPostUpdateTest extends TestCase
         $this->assertStringContainsString('post-update-status', $blade);
         $this->assertStringContainsString('pollPostUpdate', $blade);
         $this->assertStringContainsString('Server timeout', $blade);
-        $this->assertStringContainsString('respons kosong dari server', $blade);
+        $this->assertStringContainsString('server tidak mengembalikan data yang diharapkan', $blade);
+        // Insiden v1.2.1: potongan body HTML/CSS tidak boleh ditempel ke pesan error.
+        $this->assertStringNotContainsString('snippet', $blade);
     }
 }

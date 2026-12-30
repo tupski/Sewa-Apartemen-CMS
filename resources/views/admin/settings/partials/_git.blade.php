@@ -716,8 +716,9 @@ function gitVersionControl() {
             if ([502, 503, 504].includes(res.status)) {
                 throw new Error('{{ __('Server timeout — permintaan terpotong batas waktu web server (HTTP') }} ' + res.status + '{{ __('). Perintah mungkin masih berjalan di background; tunggu sebentar lalu muat ulang halaman ini untuk melihat statusnya, atau jalankan manual lewat terminal server.') }}');
             }
-            const snippet = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
-            throw new Error('{{ __('Invalid server response') }} (HTTP ' + res.status + ')' + (snippet ? ': ' + snippet : '{{ __(' — respons kosong dari server.') }}'));
+            // Jangan tempel potongan body HTML/CSS halaman error ke pesan:
+            // tidak membantu admin dan membingungkan (insiden v1.2.1).
+            throw new Error('{{ __('Invalid server response') }} (HTTP ' + res.status + '){{ __(' — server tidak mengembalikan data yang diharapkan. Muat ulang halaman ini; bila tetap gagal, periksa log aplikasi di server atau jalankan perintahnya manual lewat terminal.') }}');
         },
 
         async loadStatus() {

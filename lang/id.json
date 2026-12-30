@@ -830,5 +830,6 @@
     "Peringatan:": "Peringatan:",
     "Update akan diarahkan ke branch": "Update akan diarahkan ke branch",
     "bukan main. Kode yang berjalan di server akan berpindah ke branch tersebut. Pilih main lagi untuk kembali.": "bukan main. Kode yang berjalan di server akan berpindah ke branch tersebut. Pilih main lagi untuk kembali.",
-    "Branch tidak ditemukan di remote. Pilih branch dari daftar Advanced.": "Branch tidak ditemukan di remote. Pilih branch dari daftar Advanced."
+    "Branch tidak ditemukan di remote. Pilih branch dari daftar Advanced.": "Branch tidak ditemukan di remote. Pilih branch dari daftar Advanced.",
+    " — server tidak mengembalikan data yang diharapkan. Muat ulang halaman ini; bila tetap gagal, periksa log aplikasi di server atau jalankan perintahnya manual lewat terminal.": " — server tidak mengembalikan data yang diharapkan. Muat ulang halaman ini; bila tetap gagal, periksa log aplikasi di server atau jalankan perintahnya manual lewat terminal."
 }
