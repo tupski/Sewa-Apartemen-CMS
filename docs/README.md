@@ -52,6 +52,6 @@ _Language strategy: each document leads with Indonesian, followed by the English
 
 ---
 
-**Versi:** `1.2.0` — baca dari [`config/artivo.php`](../config/artivo.php:21) via `config('artivo.version')`.
+**Versi:** `1.2.1` — baca dari [`config/artivo.php`](../config/artivo.php:21) via `config('artivo.version')`.
 
-_Version: `1.2.0` — read from [`config/artivo.php`](../config/artivo.php:21) via `config('artivo.version')`._
+_Version: `1.2.1` — read from [`config/artivo.php`](../config/artivo.php:21) via `config('artivo.version')`._

@@ -13,7 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function () {
             // BUG-002 FIX: Tambahkan protect.installer — hanya localhost/whitelist/token
-            Route::middleware(['web', 'protect.installer'])
+            Route::middleware(['web', 'protect.installer', 'prevent.installed'])
                 ->prefix('install')
                 ->group(__DIR__.'/../routes/install.php');
         },
@@ -45,6 +45,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin'             => \App\Http\Middleware\EnsureUserIsAdmin::class,
             // BUG-002 FIX: Installer hanya bisa diakses dari localhost / IP whitelist / token
             'protect.installer' => \App\Http\Middleware\ProtectInstaller::class,
+            // Sesudah terinstall, SEMUA endpoint installer menolak (403),
+            // termasuk POST langsung /install/admin & /install/finish.
+            'prevent.installed' => \App\Http\Middleware\PreventAccessWhenInstalled::class,
             'captcha'           => \App\Http\Middleware\VerifyCaptcha::class,
         ]);
     })

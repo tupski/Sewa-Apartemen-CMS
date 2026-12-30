@@ -4,7 +4,7 @@
     "type": "project",
     "description": "Artivo CMS \u2014 Sistem Manajemen Sewa Apartemen untuk PT KAKARAMA Samudera Group",
     "keywords": ["laravel", "framework"],
-    "license": "proprietary",
+    "license": "PolyForm-Noncommercial-1.0.0",
     "require": {
         "php": "^8.3",
         "laravel/framework": "^13.8",

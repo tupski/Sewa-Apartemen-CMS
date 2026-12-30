@@ -289,4 +289,8 @@ require __DIR__.'/auth.php';
 // Catch-all CMS Page route: renders any published page at its slug.
 // MUST be registered LAST so it does not shadow other routes (login, register, etc.).
 // This route matches any single-segment URL that is not caught by a previous route.
-Route::get('/{page:slug}', [PageController::class, 'publicShow'])->name('pages.show');
+// Slug 'install' dikecualikan: /install adalah pintu installer
+// (routes/install.php didaftarkan sesudah web routes), bukan halaman CMS.
+Route::get('/{page:slug}', [PageController::class, 'publicShow'])
+    ->where('page', '(?!install$)[^/]+')
+    ->name('pages.show');
