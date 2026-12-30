@@ -44,6 +44,17 @@ migrations run against the MySQL database from the form (not the previous
 connection), `installed.lock` is no longer committed, and `/install` is no
 longer swallowed by the CMS page catch-all._
 
+### Added
+
+- **Lisensi PolyForm Noncommercial 1.0.0**: Artivo CMS kini punya file
+  `LICENSE` resmi. Boleh dilihat dan dicoba gratis untuk belajar atau
+  keperluan pribadi; pemakaian untuk bisnis wajib membeli lisensi dari
+  Angga (angga@artupski.com).
+  _**PolyForm Noncommercial License 1.0.0**: Artivo CMS now ships an
+  official `LICENSE` file. Free to view and try for learning or personal
+  use; business use requires buying a commercial license from Angga
+  (angga@artupski.com)._
+
 ### Fixed
 
 - **Installer terkunci penuh sesudah terinstall**: middleware
