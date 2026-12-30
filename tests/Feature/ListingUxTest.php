@@ -162,8 +162,7 @@ class ListingUxTest extends TestCase
 
         $html = view('properties._card', ['property' => $property])->render();
 
-        // 3 chips + 1 overflow chip ("2 lainnya").
-        $this->assertStringContainsString('2 lainnya', $html);
+        $this->assertStringContainsString(__('prop.amenity_more', ['count' => 2]), $html);
         $this->assertStringContainsString('fa-solid fa-plus', $html);
     }
 }

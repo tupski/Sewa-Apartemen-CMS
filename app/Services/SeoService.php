@@ -17,6 +17,21 @@ class SeoService
      * Overviews and AI Mode require (indexed + snippet-eligible). Pages that
      * are intentionally noindex keep their own directive and never use this.
      */
+    /** @return array<string,string> */
+    public static function publicSystemUrls(): array
+    {
+        $pages = SystemPage::with('seo')->get()->keyBy('key');
+        $urls = [];
+        foreach (['home' => 'home', 'properties.index' => 'properties.public.index', 'blog.index' => 'blog.index', 'promotions' => 'promotions', 'contact' => 'contact'] as $key => $route) {
+            $url = route($route);
+            if (SeoMetadata::includesUrl($pages->get($key)?->seo, $url)) {
+                $urls[$key] = $url;
+            }
+        }
+
+        return $urls;
+    }
+
     public const INDEXABLE_ROBOTS = 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1';
 
     /**
@@ -79,7 +94,15 @@ class SeoService
      */
     public static function description(string $description): string
     {
-        return Str::limit($description, 160, '');
+        $description = Str::squish($description);
+        if (mb_strlen($description) <= 160) {
+            return $description;
+        }
+        if (preg_match('/^(.{1,159}[.!?])(?=\s)/u', $description, $match)) {
+            return $match[1];
+        }
+
+        return Str::limit($description, 159, '…', true);
     }
 
     /**
@@ -190,8 +213,6 @@ class SeoService
             $tags .= '<meta property="og:image" content="'.e($image).'">'."\n";
             // Declared dimensions help social crawlers; 1200x630 is the
             // recommended OG size (admins should upload site_og_image at it).
-            $tags .= '<meta property="og:image:width" content="1200">'."\n";
-            $tags .= '<meta property="og:image:height" content="630">'."\n";
             $tags .= '<meta property="og:image:alt" content="'.e($ogTitle).'">'."\n";
         }
         $tags .= '<meta property="og:url" content="'.e($data['url']).'">'."\n";
@@ -279,6 +300,10 @@ class SeoService
     {
         if (is_array($source)) {
             return static::fromArray($source);
+        }
+
+        if ($source instanceof Property) {
+            return static::forPropertyDetail($source);
         }
 
         if (is_object($source) && method_exists($source, 'seo')) {
@@ -411,6 +436,20 @@ class SeoService
         $meta = array_merge($meta, $extra);
         $meta['jsonld'] = $extra['jsonld'] ?? $meta['jsonld'];
 
+        if (in_array($key, ['properties.index', 'blog.index', 'blog.category', 'blog.tag', 'author'], true)) {
+            if (request()->hasAny(['search', 'type', 'unit_type', 'city', 'price_min', 'price_max', 'amenities', 'sort', 'q'])) {
+                $meta['robots'] = 'noindex, follow';
+            } elseif (! $override?->canonical_url && request()->integer('page') > 1) {
+                $meta['canonical'] = url()->query($url, ['page' => request()->integer('page')]);
+                foreach ($meta['jsonld'] as &$node) {
+                    if (($node['url'] ?? null) === $url) {
+                        $node['url'] = $meta['canonical'];
+                    }
+                }
+                unset($node);
+            }
+        }
+
         return $meta;
     }
 
@@ -448,50 +487,48 @@ class SeoService
      * Precedence (highest first):
      *   1. The property's OWN `seo_metadata` morph (per-listing override).
      *   2. The `properties.show` SystemPage template, with `:name` / `:city` /
-     *      `:province` / `:price` placeholders resolved per listing.
-     *   3. The property's `name` / `description` columns.
+     *      `:province` / `:price` / `:duration` placeholders resolved per listing.
+     *   3. Generated copy using the displayed rate and its duration.
      *
      * @param  Property  $property
      */
     public static function forPropertyDetail($property): array
     {
-        $seo = $property->seo;
-
         $template = static::systemPageOverride('properties.show');
-        $placeholders = [];
-
-        // Only consult the template for fields the listing has not overridden.
-        $templateTitle = (! $seo || ! $seo->meta_title) ? ($template?->meta_title ?: null) : null;
-        $templateDescription = (! $seo || ! $seo->meta_description) ? ($template?->meta_description ?: null) : null;
-
-        if ($templateTitle !== null || $templateDescription !== null) {
-            $lowest = $property->lowestPrice();
-            $placeholders = [
-                'name' => (string) ($property->name ?? ''),
-                'city' => (string) ($property->city ?? ''),
-                'province' => (string) ($property->province ?? ''),
-                'price' => $lowest !== null && $lowest > 0
-                    ? 'Rp '.number_format($lowest, 0, ',', '.')
-                    : '',
-            ];
+        $rate = $property->startingRateToday();
+        $amount = $rate ? 'Rp '.number_format($rate['amount'], 0, ',', '.') : '';
+        $city = trim((string) $property->city);
+        $placeholders = [
+            'name' => $property->name,
+            'city' => $city,
+            'province' => $property->province,
+            'price' => $amount,
+            'duration' => $rate['duration'] ?? '',
+        ];
+        $templateTitle = $template?->meta_title ?: null;
+        $templateDescription = $template?->meta_description ?: null;
+        $fallbackTitle = __('seo.rental', ['name' => trim($property->name)])
+            .($city !== '' ? ' '.__('seo.location', ['city' => $city]) : '');
+        $fallbackDescription = $fallbackTitle.'.';
+        if ($rate) {
+            $sentence = __('seo.starting', ['rate' => $amount.$rate['duration']]);
+            $fallbackDescription = mb_strlen($fallbackDescription.' '.$sentence) <= 160
+                ? $fallbackDescription.' '.$sentence : $sentence;
         }
 
-        // Built-in fallback so listings without a template/override still get
-        // a keyword title + price description instead of the bare name.
-        $lowest = $property->lowestPrice();
-        $city = trim((string) ($property->city ?? ''));
-        $fallbackTitle = 'Sewa apartemen '.trim((string) $property->name)
-            .($city !== '' ? ' murah di '.$city : ' murah');
-        $fallbackDescription = 'Sewa apartemen harian & transit '.trim((string) $property->name)
-            .($city !== '' ? ' di '.$city : '')
-            .($lowest !== null && $lowest > 0
-                ? '. Mulai dari Rp '.number_format($lowest, 0, ',', '.').' per malam.'
-                : '.');
-
-        return static::fromSeoable($property, [
+        $meta = static::fromSeoable($property, [
             'title' => $templateTitle !== null ? static::replacePlaceholders($templateTitle, $placeholders) : $fallbackTitle,
             'description' => $templateDescription !== null ? static::replacePlaceholders($templateDescription, $placeholders) : $fallbackDescription,
         ]);
+
+        foreach (['og' => $template?->open_graph, 'twitter' => $template?->twitter] as $network => $fields) {
+            foreach (['title', 'description'] as $field) {
+                $key = $network.'_'.$field;
+                $meta[$key] = $meta[$key] ?: static::maybePlaceholders($fields[$field] ?? null, $placeholders);
+            }
+        }
+
+        return $meta;
     }
 
     /**
@@ -512,17 +549,15 @@ class SeoService
             $description = $seo->meta_description ?: $description;
         }
 
-        $canonical = $seo?->canonical_url ?? url()->current();
+        $canonical = $seo?->canonical_url ?: url()->current();
         $robots = ($seo && ! $seo->index_status) ? 'noindex, follow' : self::INDEXABLE_ROBOTS;
 
         $og = $seo?->open_graph ?? [];
         $tw = $seo?->twitter ?? [];
 
-        // Property-specific enrichment: main photo, price into description, product OG.
+        // Explicit social images take precedence over the featured photo.
         $image = $og['image'] ?? $tw['image'] ?? '';
         $type = $og['type'] ?? 'website';
-        $priceAmount = null;
-        $priceCurrency = null;
 
         // Blog post enrichment: fall back to the featured image so a post that
         // has a `seo_metadata` row but no explicit OG image still gets a rich
@@ -535,25 +570,9 @@ class SeoService
         }
 
         if ($model instanceof Property) {
-            // The featured property photo is authoritative for property OG images.
-            $image = $model->featuredImage?->url
-                ?: $image
+            $image = $image ?: $model->featuredImage?->url
                 ?: optional($model->photos->first())->media?->url
                 ?: '';
-
-            $lowest = $model->lowestPrice();
-            if ($lowest !== null && $lowest > 0) {
-                $priceAmount = (int) $lowest;
-                $priceCurrency = 'IDR';
-                $type = $og['type'] ?? 'product';
-
-                // Fold the price into the description ("Mulai dari Rp X").
-                $priceLabel = 'Mulai dari Rp '.number_format($lowest, 0, ',', '.');
-                $baseDesc = trim(strip_tags((string) $description));
-                $description = $baseDesc !== ''
-                    ? $priceLabel.'. '.$baseDesc
-                    : $priceLabel.' — '.$title;
-            }
         }
 
         return [
@@ -564,8 +583,8 @@ class SeoService
             'robots' => $robots,
             'type' => $type,
             'site_name' => SettingsService::get('site_name', config('app.name')),
-            'price_amount' => $priceAmount,
-            'price_currency' => $priceCurrency,
+            'price_amount' => null,
+            'price_currency' => null,
             // Social-only overrides from the morph; null means "reuse the page
             // title/description" (handled in openGraphTags()/twitterTags()).
             'og_title' => $og['title'] ?? null,
@@ -628,16 +647,13 @@ class SeoService
 
         if ($model instanceof Property) {
             $url = route('properties.public.show', $model);
-            $schemas[] = SchemaService::realEstateListing($model, $url);
-            // Only present when the listing has Google's required
-            // VacationRental data (photo, geo, max guests); see SchemaService.
+            $listing = SchemaService::realEstateListing($model, $url);
             if ($vacationRental = SchemaService::vacationRental($model, $url)) {
+                $listing['mainEntity'] = ['@id' => $vacationRental['@id']];
                 $schemas[] = $vacationRental;
             }
-            if ($product = SchemaService::product($model, $url)) {
-                $schemas[] = $product;
-            }
-            // Same auto-generated FAQs rendered visibly on the detail page.
+
+            $schemas[] = $listing;
             if ($faq = SchemaService::faqPage($model->faqs())) {
                 $schemas[] = $faq;
             }

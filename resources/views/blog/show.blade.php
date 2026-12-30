@@ -22,7 +22,13 @@
                                     </a>
                                 @endif
                                 <span>{{ $post->published_at?->format('M d, Y') }}</span>
-                                <span>{{ __('blog.by') }} {{ $post->author->name ?? __('blog.unknown_author') }}</span>
+                                <span>{{ __('blog.by') }}
+                                    @if ($post->author)
+                                        <a class="hover:underline" rel="author" href="{{ route('author.show', Str::slug($post->author->name).'-'.$post->author->id) }}">{{ $post->author->name }}</a>
+                                    @else
+                                        {{ __('blog.unknown_author') }}
+                                    @endif
+                                </span>
                             </div>
 
                             <h1 class="text-3xl md:text-4xl font-bold leading-tight text-gray-900 dark:text-white mb-6">{{ $post->title }}</h1>
@@ -125,8 +131,8 @@
 
                     <!-- Related Posts -->
                     @if($relatedPosts->count() > 0)
-                        <div class="mt-8">
-                            <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-4">{{ __('blog.related') }}</h3>
+                        <section class="mt-8" aria-labelledby="related-heading">
+                            <h3 id="related-heading" class="text-xl font-bold text-gray-800 dark:text-white mb-4">{{ __('blog.related') }}</h3>
                             <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
                                 @foreach($relatedPosts as $relatedPost)
                                     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden hover:shadow-md transition">
@@ -148,7 +154,7 @@
                                     </div>
                                 @endforeach
                             </div>
-                        </div>
+                        </section>
                     @endif
 
                     <!-- Back Link -->

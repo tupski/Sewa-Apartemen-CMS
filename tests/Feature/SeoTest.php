@@ -146,6 +146,19 @@ class SeoTest extends TestCase
             $response->assertOk();
             $response->assertSee('data-seo-head="true"', false);
             $response->assertSee('application/ld+json', false);
+            preg_match_all('~<script type="application/ld\+json">(.*?)</script>~s', $response->getContent(), $matches);
+            $this->assertNotEmpty($matches[1]);
+            $ids = [];
+            foreach ($matches[1] as $json) {
+                $node = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+                $this->assertSame('https://schema.org', $node['@context']);
+                $this->assertNotEmpty($node['@type']);
+                if (isset($node['@id'])) {
+                    $this->assertNotContains($node['@id'], $ids);
+                    $ids[] = $node['@id'];
+                }
+                $this->assertStringNotContainsString('InStock', $json);
+            }
         }
     }
 

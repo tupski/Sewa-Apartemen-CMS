@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
 use App\Models\Media;
 use App\Models\Post;
 use App\Models\Property;
@@ -13,7 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Rich-results completion: FAQPage/ItemList/Product schema, priceRange from
+ * Rich-results completion: FAQPage/ItemList/listing schema, priceRange from
  * weekday/weekend nightly rates, telephone from settings only, author page.
  */
 class SeoRichResultsTest extends TestCase
@@ -23,6 +24,7 @@ class SeoRichResultsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        app()->setLocale('id');
         SettingsService::clearCache();
         $this->withoutVite();
     }
@@ -59,10 +61,10 @@ class SeoRichResultsTest extends TestCase
 
         $this->assertSame('Rp300.000 - Rp450.000', SchemaService::priceRangeLabel($property));
         $listing = SchemaService::realEstateListing($property);
-        $this->assertSame('Rp300.000 - Rp450.000', $listing['priceRange']);
+        $this->assertArrayNotHasKey('priceRange', $listing);
     }
 
-    public function test_product_schema_aggregate_offer_spans_nightly_range(): void
+    public function test_rental_has_one_breadcrumb_and_no_retail_or_stock_claims(): void
     {
         $property = $this->propertyWithNightPrices();
         $media = Media::create([
@@ -75,12 +77,19 @@ class SeoRichResultsTest extends TestCase
         $property->update(['featured_image_id' => $media->id]);
         $property->load('featuredImage', 'photos.media');
 
-        $product = SchemaService::product($property);
-        $this->assertNotNull($product);
-        $this->assertSame('Product', $product['@type']);
-        $this->assertSame('AggregateOffer', $product['offers']['@type']);
-        $this->assertEquals(300000, $product['offers']['lowPrice']);
-        $this->assertEquals(450000, $product['offers']['highPrice']);
+        $media->update(['alt' => 'Lobby']);
+        $url = route('properties.public.show', $property->slug);
+        $html = $this->get($url)->assertOk()->assertSee('Skyhouse Test — Lobby')->getContent();
+        preg_match_all('~<script type="application/ld\+json">(.*?)</script>~s', $html, $matches);
+        $schemas = collect($matches[1])->map(fn (string $json): array => json_decode($json, true, 512, JSON_THROW_ON_ERROR));
+        $this->assertCount(1, $schemas->where('@type', 'BreadcrumbList'));
+        $listing = $schemas->firstWhere('@type', 'RealEstateListing');
+        $this->assertSame($url.'#breadcrumb', $listing['breadcrumb']['@id']);
+        $this->assertSame($listing['breadcrumb']['@id'], $schemas->firstWhere('@type', 'BreadcrumbList')['@id']);
+        foreach (['Product', 'AggregateOffer', 'InStock', '"offers"', 'product:price'] as $token) {
+            $this->assertStringNotContainsString($token, implode('', $matches[1]));
+        }
+        $this->assertStringNotContainsString('product:price', $html);
     }
 
     public function test_homepage_emits_faq_and_itemlist_with_visible_faq(): void
@@ -98,9 +107,12 @@ class SeoRichResultsTest extends TestCase
 
     public function test_blogposting_author_url_and_author_page(): void
     {
+        $category = Category::create(['name' => 'City guides', 'slug' => 'city-guides']);
+        $this->get(route('blog.category', $category->slug))->assertSee('noindex, follow');
         $author = User::factory()->create(['name' => 'KR Admin']);
         $post = Post::factory()->published()->create([
             'user_id' => $author->id,
+            'category_id' => $category->id,
             'title' => 'Panduan Check-in',
             'slug' => 'panduan-check-in',
         ]);
@@ -109,9 +121,11 @@ class SeoRichResultsTest extends TestCase
         $this->assertSame('BlogPosting', $schema['@type']);
         $this->assertStringContainsString('/author/kr-admin-'.$author->id, $schema['author']['url']);
 
+        $this->get(route('blog.show', $post->slug))->assertOk()->assertSee('href="'.$schema['author']['url'].'"', false);
         $this->get('/author/kr-admin-'.$author->id)
             ->assertStatus(200)
             ->assertSee('Artikel oleh KR Admin')
+            ->assertSee(route('blog.category', $category->slug), false)
             ->assertSee('Panduan Check-in');
     }
 
@@ -121,8 +135,71 @@ class SeoRichResultsTest extends TestCase
         $property = $this->propertyWithNightPrices();
 
         $seo = SeoService::forPropertyDetail($property);
-        $this->assertStringContainsString('Sewa apartemen Skyhouse Test murah di Tangerang Selatan', $seo['title']);
-        $this->assertStringContainsString('Mulai dari Rp 150.000', $seo['description']);
+        $this->assertStringContainsString('Sewa apartemen Skyhouse Test di Tangerang Selatan', $seo['title']);
+        $this->assertSame(1, substr_count($seo['description'], 'Rp 150.000'));
+        $this->assertStringContainsString('Rp 150.000/3 jam', $seo['description']);
+        $property->update(['prices' => ['studio' => ['night_wd' => 350000]]]);
+        $this->assertStringContainsString('Rp 350.000/malam', SeoService::forPropertyDetail($property)['description']);
+        $property->seo()->create(['meta_description' => 'Tarif khusus sesuai tanggal.', 'open_graph' => ['image' => 'custom.jpg']]);
+        $meta = SeoService::forPropertyDetail($property->fresh());
+        $this->assertSame('Tarif khusus sesuai tanggal.', $meta['description']);
+        $this->assertSame('custom.jpg', $meta['image']);
+    }
+
+    public function test_indexes_refresh_when_visibility_or_brand_changes(): void
+    {
+        $property = $this->propertyWithNightPrices();
+        foreach (['/sitemap.xml', '/llms.txt'] as $path) {
+            $this->get($path)->assertSee($property->slug);
+        }
+        $property->seo()->create(['index_status' => false]);
+        $post = Post::factory()->published()->create();
+        SettingsService::set('site_name', 'New Brand');
+        SettingsService::set('meta_description', 'New summary');
+        $this->get('/')->assertSee('content="New summary"', false)->assertSee('property="og:site_name" content="New Brand"', false);
+        foreach (['/sitemap.xml', '/llms.txt'] as $path) {
+            $this->get($path)->assertDontSee($property->slug)->assertSee($post->slug);
+        }
+        $this->get('/llms.txt')->assertSee('New Brand');
+        $this->get(route('properties.public.index', ['city' => 'Test']))->assertSee('noindex, follow');
+        $this->get(route('search.suggest'))->assertHeader('X-Robots-Tag', 'noindex');
+        $this->get(route('blog.index', ['page' => 2]))->assertSee('rel="canonical" href="'.route('blog.index').'?page=2"', false);
+    }
+
+    public function test_scheduled_post_and_metadata_only_edits_refresh_indexes(): void
+    {
+        $post = Post::factory()->published()->create(['published_at' => now()->addMinutes(10)]);
+        $url = route('blog.show', $post->slug);
+        $this->get($url)->assertNotFound();
+        foreach (['/llms.txt', '/sitemap.xml'] as $path) {
+            $this->get($path)->assertDontSee($url);
+        }
+        $this->travel(11)->minutes();
+        foreach (['/llms.txt', '/sitemap.xml'] as $path) {
+            $this->get($path)->assertSee($url);
+        }
+        $post->seo()->create(['index_status' => true, 'canonical_url' => url('/other')]);
+        foreach (['/llms.txt', '/sitemap.xml'] as $path) {
+            $this->get($path)->assertDontSee($url);
+        }
+    }
+
+    public function test_duration_tracks_the_visible_day_and_custom_alt_is_preserved(): void
+    {
+        $property = $this->propertyWithNightPrices();
+        $property->weekend_days = range(0, 6);
+        $property->prices = ['studio' => ['t3_wd' => 100000, 't3_we' => 400000, 'night_we' => 350000]];
+        $this->assertStringContainsString('Rp 350.000/malam', SeoService::forPropertyDetail($property)['description']);
+        foreach (['weekly' => '/minggu', 'monthly' => '/bulan', 't24_we' => '/24 jam'] as $key => $suffix) {
+            $property->prices = ['studio' => [$key => 450000]];
+            $this->assertStringContainsString('Rp 450.000'.$suffix, SeoService::forPropertyDetail($property)['description']);
+        }
+        app()->setLocale('en');
+        $this->assertStringContainsString('Rp 450.000/24 hours', SeoService::forPropertyDetail($property)['description']);
+        $property->prices = [];
+        $this->assertStringNotContainsString('Rp', SeoService::forPropertyDetail($property)['description']);
+        $this->assertSame('Skyhouse Test — Bedroom', $property->photoAlt(null, 'Bedroom'));
+        $this->assertSame('View from the east balcony', $property->photoAlt('View from the east balcony', 'Lobby'));
     }
 
     public function test_homepage_canonical_keeps_trailing_slash(): void

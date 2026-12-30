@@ -12,7 +12,6 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class BlogController extends Controller
 {
@@ -52,6 +51,10 @@ class BlogController extends Controller
             ],
         );
 
+        if ($posts->isEmpty() && $posts->currentPage() > 1) {
+            $seo['robots'] = 'noindex, follow';
+        }
+
         return view('blog.index', array_merge(compact('posts', 'seo'), $sidebarData));
     }
 
@@ -59,7 +62,7 @@ class BlogController extends Controller
     {
         // Public pillar/cluster: only published rows ever reach the view
         // (draft pillar/cluster stay invisible without extra queries).
-        $post = Post::with([
+        $post = Post::published()->with([
             'category', 'tags', 'author', 'seo',
             'pillar' => fn ($q) => $q->published(),
             'clusterPosts' => fn ($q) => $q->published()
@@ -68,10 +71,6 @@ class BlogController extends Controller
         ])
             ->where('slug', $slug)
             ->firstOrFail();
-
-        if ($post->status !== 'published') {
-            abort(404);
-        }
 
         $sidebarData = $this->getSidebarData();
 
@@ -94,7 +93,7 @@ class BlogController extends Controller
             ? SeoService::metaTagsArray($post)
             : SeoService::metaTags(
                 $post->title,
-                Str::limit(strip_tags($post->excerpt ?? $post->content), 160),
+                strip_tags($post->excerpt ?: $post->content),
                 route('blog.show', $post->slug),
                 $postImage,
                 'article',
@@ -250,6 +249,10 @@ class BlogController extends Controller
             ],
         );
 
+        if ($posts->isEmpty() && (! filled($category->description) || $posts->currentPage() > 1)) {
+            $seo['robots'] = 'noindex, follow';
+        }
+
         return view('blog.index', array_merge(compact('posts', 'category', 'seo'), $sidebarData));
     }
 
@@ -298,6 +301,10 @@ class BlogController extends Controller
         // location tags resolve ke city; tag lain fallback ke featured.
         $tagProperties = app(BlogPropertyService::class)
             ->propertiesForTag($tag, (int) config('blog.tag_properties_limit', 3));
+
+        if ($posts->isEmpty() && (! filled($tag->description) || $posts->currentPage() > 1)) {
+            $seo['robots'] = 'noindex, follow';
+        }
 
         return view('blog.index', array_merge(compact('posts', 'tag', 'seo', 'tagProperties'), $sidebarData));
     }

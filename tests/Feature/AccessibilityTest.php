@@ -141,6 +141,6 @@ class AccessibilityTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('alt="Living room with city view"', false);
-        $response->assertSee('alt="Accessibility Residence — foto 2"', false);
+        $response->assertSee('alt="Accessibility Residence — Bedroom (foto 2)"', false);
     }
 }

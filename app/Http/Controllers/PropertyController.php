@@ -14,6 +14,7 @@ use App\Services\SafeHtmlService;
 use App\Services\SchemaService;
 use App\Services\SeoService;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -192,6 +193,10 @@ class PropertyController extends Controller
             ],
         );
 
+        if ($properties->isEmpty() && $properties->currentPage() > 1) {
+            $seo['robots'] = 'noindex, follow';
+        }
+
         return view('properties.index', [
             'properties' => $properties,
             'typeFilter' => $typeFilter,
@@ -271,11 +276,6 @@ class PropertyController extends Controller
         // then the property's name/description columns. Title suffixing
         // (" - {Site Name}") is applied centrally by SeoService.
         $seo = SeoService::forPropertyDetail($property);
-        $seo['jsonld'][] = SchemaService::breadcrumbList([
-            'Home' => url('/'),
-            'Apartments' => slug_url('slug_apartments', 'apartments'),
-            $property->name => route('properties.public.show', $property),
-        ]);
 
         return view('properties.show', compact('property', 'nearbyProperties', 'seo', 'nearbyPlacesWithDistance', 'persistentPlaces'));
     }
@@ -643,7 +643,7 @@ class PropertyController extends Controller
 
         $totalBytes = 0;
         foreach ($uploadFiles as $file) {
-            if (! $file instanceof \Illuminate\Http\UploadedFile || ! $file->isValid()) {
+            if (! $file instanceof UploadedFile || ! $file->isValid()) {
                 throw new \RuntimeException('One of the gallery uploads is invalid.');
             }
             $totalBytes += (int) $file->getSize();
@@ -659,6 +659,7 @@ class PropertyController extends Controller
                 if ((array) $files !== []) {
                     throw new \RuntimeException('Every gallery upload must have a valid category.');
                 }
+
                 continue;
             }
 
@@ -763,7 +764,7 @@ class PropertyController extends Controller
     /**
      * Delete files belonging to media rows removed by a committed gallery save.
      *
-     * @param array<int, Media> $mediaItems
+     * @param  array<int, Media>  $mediaItems
      */
     protected function deleteMediaFiles(array $mediaItems): void
     {
@@ -784,7 +785,7 @@ class PropertyController extends Controller
      * Existing media files are not included; only paths created by this request
      * are tracked and removed.
      *
-     * @param array<int, string> $paths
+     * @param  array<int, string>  $paths
      */
     protected function cleanupUploadedPaths(array $paths): void
     {

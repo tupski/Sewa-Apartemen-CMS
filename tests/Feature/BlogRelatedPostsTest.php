@@ -49,12 +49,7 @@ class BlogRelatedPostsTest extends TestCase
         return $post->refresh();
     }
 
-    /**
-     * Post slugs rendered inside the "Related Posts" section of the article
-     * page. Section is cut before the sidebar container (`lg:w-80`) so
-     * sidebar links (recent posts, categories, tags) never leak into the
-     * assertion window.
-     */
+    /** Read only rendered article links, excluding the sidebar and guide. */
     private function relatedSlugsOnPage(Post $post): array
     {
         $response = $this->get(route('blog.show', $post->slug));
@@ -62,13 +57,15 @@ class BlogRelatedPostsTest extends TestCase
 
         $html = $response->getContent();
 
-        if (! preg_match('/Artikel Terkait(.*?)(?:lg:w-80|$)/s', $html, $m)) {
+        if (! preg_match('~<section[^>]*aria-labelledby="related-heading"[^>]*>(.*?)</section>~s', $html, $section)) {
             return [];
         }
 
-        preg_match_all('/blog\/([a-z0-9\-]+)/', $m[1], $links);
+        $prefix = preg_quote(route('blog.index').'/', '~');
+        preg_match_all('~<h4[^>]*>\s*<a href="'.$prefix.'([^"]+)"~', $section[1], $links);
+        $this->assertNotEmpty($links[1]);
 
-        return array_values(array_unique($links[1]));
+        return $links[1];
     }
 
     // ==================== Tests ====================

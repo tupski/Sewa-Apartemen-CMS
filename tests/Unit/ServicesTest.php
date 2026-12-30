@@ -201,7 +201,7 @@ class ServicesTest extends TestCase
         $this->assertStringContainsString('Test Property', $meta['title']);
     }
 
-    public function test_property_featured_image_takes_precedence_over_social_image_overrides(): void
+    public function test_property_social_image_overrides_take_precedence_over_featured_image(): void
     {
         $featuredImage = Media::create([
             'disk' => 'public',
@@ -222,11 +222,12 @@ class ServicesTest extends TestCase
 
         $meta = SeoService::forPropertyDetail($property->load(['seo', 'featuredImage']));
 
-        $this->assertSame($featuredImage->url, $meta['image']);
-        $this->assertStringContainsString(
-            'property="og:image" content="'.$featuredImage->url.'"',
-            SeoService::renderMetaTags($property)
-        );
+        $this->assertSame('seo/override.jpg', $meta['image']);
+        $html = SeoService::renderMetaTags($property);
+        $this->assertStringContainsString('property="og:image" content="'.url('storage/seo/override.jpg').'"', $html);
+        $this->assertStringContainsString('name="twitter:image" content="'.url('storage/seo/twitter-override.jpg').'"', $html);
+        $property->seo()->delete();
+        $this->assertSame($featuredImage->url, SeoService::forPropertyDetail($property->fresh())['image']);
     }
 
     public function test_seo_meta_tags_array_from_array(): void
@@ -396,8 +397,9 @@ class ServicesTest extends TestCase
 
         $this->assertEquals('RealEstateListing', $schema['@type']);
         $this->assertEquals('Test Apt', $schema['name']);
-        $this->assertArrayHasKey('address', $schema);
-        $this->assertEquals('Jakarta', $schema['address']['addressLocality']);
+        $this->assertSame('Place', $schema['mainEntity']['@type']);
+        $this->assertArrayNotHasKey('address', $schema);
+        $this->assertEquals('Jakarta', $schema['mainEntity']['address']['addressLocality']);
     }
 
     public function test_schema_breadcrumb_list(): void
@@ -465,7 +467,7 @@ class ServicesTest extends TestCase
 
         $schema = SchemaService::postArticle($post);
 
-        $this->assertEquals(['Apartemen', 'Transit'], $schema['about']);
+        $this->assertEquals(['Apartemen', 'Transit'], array_column($schema['about'], 'name'));
     }
 
     public function test_post_article_schema_omits_word_count_when_content_empty(): void
@@ -513,7 +515,7 @@ class ServicesTest extends TestCase
         $this->assertEquals($post->published_at->toIso8601String(), $schema['datePublished']);
         $this->assertEquals($post->updated_at->toIso8601String(), $schema['dateModified']);
         $this->assertEquals('Panduan', $schema['articleSection']);
-        $this->assertEquals(['Transit'], $schema['about']);
+        $this->assertEquals([['@type' => 'Thing', 'name' => 'Transit']], $schema['about']);
     }
 
     // ==================== AnalyticsService ====================

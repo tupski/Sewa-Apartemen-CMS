@@ -109,7 +109,7 @@ class PostUpdateActionService
      * names the missing tool.
      *
      * @param  null|array<int, string>  $homes  home dirs to search (tests);
-     *                                           null = detect from environment
+     *                                          null = detect from environment
      * @param  null|array<int, string>  $systemRoots  absolute dir prefixes for
      *                                                panel installs (tests)
      */
@@ -125,7 +125,8 @@ class PostUpdateActionService
             return $found;
         }
 
-        foreach (self::candidatePaths($name, $homes, $systemRoots) as $candidate) {
+        $filename = PHP_OS_FAMILY === 'Windows' && ! pathinfo($name, PATHINFO_EXTENSION) ? $name.'.exe' : $name;
+        foreach (self::candidatePaths($filename, $homes, $systemRoots) as $candidate) {
             if (is_executable($candidate)) {
                 return $candidate;
             }
@@ -174,6 +175,7 @@ class PostUpdateActionService
         foreach ($patterns as $pattern) {
             if (! str_contains($pattern, '*')) {
                 $candidates[] = $pattern;
+
                 continue;
             }
             $matches = glob($pattern) ?: [];
@@ -345,7 +347,7 @@ class PostUpdateActionService
     {
         foreach (self::commands()[$key] ?? [] as $argv) {
             $binary = $argv[0];
-            $executable = str_contains($binary, '/')
+            $executable = str_contains($binary, '/') || str_contains($binary, DIRECTORY_SEPARATOR)
                 ? is_executable($binary)
                 : (new ExecutableFinder)->find($binary) !== null;
             if (! $executable) {
@@ -358,7 +360,7 @@ class PostUpdateActionService
 
         if (str_starts_with($key, 'assets')) {
             $node = self::findBinary('node');
-            $nodeOk = str_contains($node, '/')
+            $nodeOk = str_contains($node, '/') || str_contains($node, DIRECTORY_SEPARATOR)
                 ? is_executable($node)
                 : (new ExecutableFinder)->find($node) !== null;
             if (! $nodeOk) {
@@ -521,7 +523,6 @@ class PostUpdateActionService
             throw new \InvalidArgumentException('Unknown post-update action.');
         }
 
-        $this->preflight($key);
         $this->ensureStateDir();
 
         // Serialize the check-and-spawn so two simultaneous clicks cannot
@@ -537,6 +538,7 @@ class PostUpdateActionService
                 return ['conflict' => true, 'status' => $current];
             }
 
+            $this->preflight($key);
             $token = bin2hex(random_bytes(16));
             $status = [
                 'token' => $token,

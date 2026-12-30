@@ -292,12 +292,18 @@ class SeoOverrideTest extends TestCase
         SystemPage::syncRegistry();
         SystemPage::where('key', 'properties.show')->firstOrFail()->seo()->updateOrCreate([], [
             'meta_title' => 'Sewa :name :city Harian — Mulai :price',
+            'meta_description' => 'Tarif :price:duration.',
+            'open_graph' => ['title' => 'Detail :name'],
+            'twitter' => ['title' => 'Lihat :name'],
             'index_status' => true,
         ]);
 
         $response = $this->get(route('properties.public.show', $property->slug));
 
         $response->assertStatus(200);
+        $response->assertSee('Tarif Rp 150.000/malam.', false);
+        $response->assertSee('property="og:title" content="Detail Skyhouse BSD"', false);
+        $response->assertSee('name="twitter:title" content="Lihat Skyhouse BSD"', false);
         $response->assertSee('Sewa Skyhouse BSD Tangerang Selatan Harian — Mulai Rp 150.000', false);
     }
 

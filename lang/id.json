@@ -1,4 +1,10 @@
 {
+    "seo.rate_hint": "harga mulai hari ini beserta durasi sewa",
+    "seo.photo": "foto :number",
+    "seo.rental": "Sewa apartemen :name",
+    "seo.location": "di :city",
+    "seo.starting": "Mulai dari :rate.",
+    "seo.author": ":count artikel oleh :name di :site.",
     "Not a git repository — the .git directory was not found on the server.": "Bukan repositori git — direktori .git tidak ditemukan di server.",
     "Git reported dubious repository ownership. Add the repo to git safe.directory on the server.": "Git melaporkan kepemilikan repositori yang mencurigakan. Tambahkan repo ke git safe.directory di server.",
     "Git authentication failed. Check the deploy key or credentials on the server.": "Autentikasi git gagal. Periksa deploy key atau kredensial di server.",

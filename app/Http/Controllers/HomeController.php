@@ -16,7 +16,7 @@ class HomeController extends Controller
      */
     public function index(Request $request)
     {
-        $siteName = SettingsService::get('site_name', config('app.name', 'Kakarama Room'));
+        $siteName = SettingsService::get('site_name', config('app.name', ''));
         // Site Description is repurposed as the site tagline (used in the header
         // <title> and as the hero fallback). Fall back to the legacy site_tagline
         // key if a description has not been set yet.
@@ -97,7 +97,7 @@ class HomeController extends Controller
         $seo = SeoService::forSystemPage(
             'home',
             $siteName,
-            $description,
+            SettingsService::get('meta_description') ?: $description,
             url('/'),
             [],
             [

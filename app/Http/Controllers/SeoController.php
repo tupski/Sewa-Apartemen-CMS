@@ -28,7 +28,7 @@ class SeoController extends Controller
 
         return response($xml, 200)
             ->header('Content-Type', 'application/xml')
-            ->header('Cache-Control', 'public, max-age=86400')
+            ->header('Cache-Control', 'public, no-cache')
             ->header('X-Robots-Tag', 'noindex');
     }
 
@@ -42,7 +42,7 @@ class SeoController extends Controller
     {
         return response($llmsTxtService->generate(), 200)
             ->header('Content-Type', 'text/plain; charset=utf-8')
-            ->header('Cache-Control', 'public, max-age=86400')
+            ->header('Cache-Control', 'public, no-cache')
             ->header('X-Robots-Tag', 'noindex');
     }
 

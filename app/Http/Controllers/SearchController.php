@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Property;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class SearchController extends Controller
@@ -13,7 +14,7 @@ class SearchController extends Controller
      * Public JSON suggestions for the search autocomplete.
      * Returns title + url + type for published posts, properties and pages.
      *
-     * @return \Illuminate\Http\JsonResponse
+     * @return JsonResponse
      */
     public function suggest(Request $request)
     {
@@ -24,11 +25,11 @@ class SearchController extends Controller
         $q = trim((string) $request->query('q'));
 
         if (mb_strlen($q) < 2) {
-            return response()->json(['data' => []]);
+            return response()->json(['data' => []])->header('X-Robots-Tag', 'noindex');
         }
 
         // Escape LIKE wildcards agar query user tidak melebar tak terkendali.
-        $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
+        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q).'%';
 
         $posts = Post::published()
             ->where('title', 'like', $like)
@@ -67,6 +68,6 @@ class SearchController extends Controller
 
         $results = $posts->concat($properties)->concat($pages)->take(8)->values();
 
-        return response()->json(['data' => $results]);
+        return response()->json(['data' => $results])->header('X-Robots-Tag', 'noindex');
     }
 }
