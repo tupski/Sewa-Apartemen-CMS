@@ -5,8 +5,8 @@
 
 Deploy sebagai **Lya Rooms** — `https://artivo.artupski.com`
 
-Versi: **`1.2.0`** — baca kapan saja via `config('artivo.version')` dari [`config/artivo.php`](config/artivo.php:21).
-_Version: **`1.2.0`** — read anytime via `config('artivo.version')` from [`config/artivo.php`](config/artivo.php:21)._
+Versi: **`1.2.1`** — baca kapan saja via `config('artivo.version')` dari [`config/artivo.php`](config/artivo.php:21).
+_Version: **`1.2.1`** — read anytime via `config('artivo.version')` from [`config/artivo.php`](config/artivo.php:21)._
 
 ---
 
@@ -108,11 +108,13 @@ php artisan test
 
 Kredit "Powered by Artivo CMS" ([`resources/views/components/powered-by.blade.php`](resources/views/components/powered-by.blade.php)) dirender di footer publik dan admin, menampilkan versi dan tautan ke `https://artivo.artupski.com`.
 
-## Kepemilikan / _Ownership_
+## Lisensi / _License_
 
-Proyek ini adalah **perangkat lunak proprietary** milik **PT KAKARAMA Samudera Group**. Tidak ada lisensi open-source yang berlaku. Seluruh hak cipta dilindungi.
+Artivo CMS boleh dilihat dan dicoba **gratis** untuk belajar atau keperluan pribadi. Tapi kalau dipakai untuk **bisnis** — misalnya situs agen sewa apartemen yang menerima tamu dan menghasilkan uang — wajib membeli lisensi dari Angga terlebih dahulu. Hubungi **angga@artupski.com** untuk harga dan cara belinya.
 
-_This project is **proprietary software** owned by **PT KAKARAMA Samudera Group**. No open-source license applies. All rights reserved._
+Aturan resminya memakai lisensi **PolyForm Noncommercial 1.0.0**, teks lengkapnya ada di file [`LICENSE`](LICENSE) dan di [polyformproject.org](https://polyformproject.org/licenses/noncommercial/1.0.0). Hak cipta © 2026 Angga Dwy Saputra (Artupski). Komponen pihak ketiga yang dipakai Artivo CMS (misalnya Laravel) tetap mengikuti lisensi masing-masing.
+
+_Artivo CMS is free to view and try for learning or personal use. Using it for a business — for example an apartment-rental agency website that takes guests and earns money — requires buying a commercial license from Angga first: **angga@artupski.com**. The formal terms are the **PolyForm Noncommercial License 1.0.0**; see [`LICENSE`](LICENSE) and [polyformproject.org](https://polyformproject.org/licenses/noncommercial/1.0.0). Copyright © 2026 Angga Dwy Saputra (Artupski). Third-party components (such as Laravel) remain under their own licenses._
 
 ---
 

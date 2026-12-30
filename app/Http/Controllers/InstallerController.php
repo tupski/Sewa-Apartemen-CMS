@@ -278,15 +278,17 @@ class InstallerController extends Controller
                 'db' => $validated,
             ]);
 
-            // Configure DB connection in-memory (no .env touch)
-            config(['database.connections.mysql.host' => $validated['db_host']]);
-            config(['database.connections.mysql.port' => $validated['db_port']]);
-            config(['database.connections.mysql.database' => $validated['db_database']]);
-            config(['database.connections.mysql.username' => $validated['db_username']]);
-            config(['database.connections.mysql.password' => $validated['db_password']]);
-
-            // Purge any cached connection and reconnect with new config
-            DB::purge('mysql');
+            // Configure DB connection in-memory (no .env touch).
+            // Koneksi default WAJIB diarahkan ke mysql: tanpa ini migrasi
+            // jalan di koneksi default lama (sqlite dari .env.example)
+            // dan database MySQL dari form tetap kosong.
+            $this->applyDbConfig([
+                'db_host' => $validated['db_host'],
+                'db_port' => $validated['db_port'],
+                'db_database' => $validated['db_database'],
+                'db_username' => $validated['db_username'],
+                'db_password' => $validated['db_password'],
+            ]);
 
             // Run migrations now so steps 4-6 can use the tables.
             // Seeding stays deferred to step 6 to avoid duplicate seeds.
@@ -498,6 +500,7 @@ class InstallerController extends Controller
             }
 
             if (isset($data['db'])) {
+                $envContent = $this->updateEnvValue($envContent, 'DB_CONNECTION', 'mysql');
                 $envContent = $this->updateEnvValue($envContent, 'DB_HOST', $data['db']['db_host']);
                 $envContent = $this->updateEnvValue($envContent, 'DB_PORT', (string) $data['db']['db_port']);
                 $envContent = $this->updateEnvValue($envContent, 'DB_DATABASE', $data['db']['db_database']);
@@ -610,6 +613,7 @@ class InstallerController extends Controller
         }
 
         if (isset($data['db'])) {
+            $envContent = $this->updateEnvValue($envContent, 'DB_CONNECTION', 'mysql');
             $envContent = $this->updateEnvValue($envContent, 'DB_HOST', $data['db']['db_host']);
             $envContent = $this->updateEnvValue($envContent, 'DB_PORT', (string) $data['db']['db_port']);
             $envContent = $this->updateEnvValue($envContent, 'DB_DATABASE', $data['db']['db_database']);
@@ -677,6 +681,22 @@ class InstallerController extends Controller
         return $content . "\n{$replacement}";
     }
 
+    // ─── Apply DB config (in-memory) ──────────────────────────────────
+    // Mengisi koneksi mysql DAN menjadikannya koneksi default, supaya
+    // migrasi/seed/Eloquent langkah berikutnya benar-benar memakai
+    // database dari form installer, bukan koneksi default lama di .env.
+
+    protected function applyDbConfig(array $db): void
+    {
+        config(['database.connections.mysql.host' => $db['db_host']]);
+        config(['database.connections.mysql.port' => $db['db_port']]);
+        config(['database.connections.mysql.database' => $db['db_database']]);
+        config(['database.connections.mysql.username' => $db['db_username']]);
+        config(['database.connections.mysql.password' => $db['db_password'] ?? '']);
+        config(['database.default' => 'mysql']);
+        DB::purge('mysql');
+    }
+
     // ─── Restore DB config from state file ────────────────────────────
     // Called at the start of step 4 and step 5 to handle the case where
     // the server restarted between steps and in-memory config was lost.
@@ -687,12 +707,7 @@ class InstallerController extends Controller
         $db = $state['data']['db'] ?? null;
 
         if ($db) {
-            config(['database.connections.mysql.host' => $db['db_host']]);
-            config(['database.connections.mysql.port' => $db['db_port']]);
-            config(['database.connections.mysql.database' => $db['db_database']]);
-            config(['database.connections.mysql.username' => $db['db_username']]);
-            config(['database.connections.mysql.password' => $db['db_password'] ?? '']);
-            DB::purge('mysql');
+            $this->applyDbConfig($db);
         }
     }
 }
