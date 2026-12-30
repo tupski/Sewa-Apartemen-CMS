@@ -5,8 +5,8 @@
 
 Deploy sebagai **Lya Rooms** — `https://artivo.artupski.com`
 
-Versi: **`1.3.0`** — baca kapan saja via `config('artivo.version')` dari [`config/artivo.php`](config/artivo.php:21).
-_Version: **`1.3.0`** — read anytime via `config('artivo.version')` from [`config/artivo.php`](config/artivo.php:21)._
+Versi: **`1.2.2`** — baca kapan saja via `config('artivo.version')` dari [`config/artivo.php`](config/artivo.php:21).
+_Version: **`1.2.2`** — read anytime via `config('artivo.version')` from [`config/artivo.php`](config/artivo.php:21)._
 
 ---
 
