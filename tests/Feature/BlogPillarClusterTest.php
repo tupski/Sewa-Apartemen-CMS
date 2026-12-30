@@ -279,7 +279,7 @@ class BlogPillarClusterTest extends TestCase
         // Related: sibling (same category, not the excluded pillar).
         $response->assertSee(e($sibling->title), false);
         // Article schema still present.
-        $response->assertSee('"@type": "Article"', false);
+        $response->assertSee('"@type": "BlogPosting"', false);
         // Pillar section still present.
         $response->assertSee(__('blog.part_of_guide'), false);
     }

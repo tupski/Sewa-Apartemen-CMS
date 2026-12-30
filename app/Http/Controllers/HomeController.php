@@ -70,6 +70,30 @@ class HomeController extends Controller
         // by SeoService::title() via homepage detection, so we pass the base
         // site name here and let the service append the tagline. An admin
         // override from admin Pages → System Pages (`home`) wins when present.
+        // Visible homepage FAQ (same entries emitted as FAQPage schema).
+        $faqs = [
+            ['q' => 'Bagaimana cara menyewa apartemen di '.$siteName.'?',
+                'a' => 'Pilih apartemen dan tipe kamar, lalu hubungi kami lewat WhatsApp untuk cek ketersediaan dan konfirmasi pemesanan.'],
+            ['q' => 'Apakah tersedia sewa transit per jam dan harian?',
+                'a' => 'Tersedia. Pilihan durasi transit dan harian mengikuti harga yang tercantum di halaman tiap apartemen.'],
+            ['q' => 'Apakah harga weekday dan weekend berbeda?',
+                'a' => 'Bisa berbeda. Tarif weekend berlaku pada hari yang ditetapkan tiap properti, dan harga yang berlaku tampil di halaman apartemen.'],
+            ['q' => 'Dokumen apa yang perlu disiapkan saat check-in?',
+                'a' => 'Siapkan identitas resmi (KTP/SIM/paspor). Ketentuan dokumen tiap apartemen tercantum di halaman detailnya.'],
+        ];
+
+        $jsonld = [
+            SchemaService::organization(),
+            SchemaService::website(),
+            SchemaService::webPage($siteName, $description, url('/')),
+        ];
+        if ($itemList = SchemaService::propertyItemList($properties)) {
+            $jsonld[] = $itemList;
+        }
+        if ($faqPage = SchemaService::faqPage($faqs)) {
+            $jsonld[] = $faqPage;
+        }
+
         $seo = SeoService::forSystemPage(
             'home',
             $siteName,
@@ -77,11 +101,7 @@ class HomeController extends Controller
             url('/'),
             [],
             [
-                'jsonld' => [
-                    SchemaService::organization(),
-                    SchemaService::website(),
-                    SchemaService::webPage($siteName, $description, url('/')),
-                ],
+                'jsonld' => $jsonld,
             ],
         );
 
@@ -103,6 +123,7 @@ class HomeController extends Controller
             'properties',
             'posts',
             'stats',
+            'faqs',
             'seo',
         ));
     }

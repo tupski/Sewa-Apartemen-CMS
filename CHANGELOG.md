@@ -27,8 +27,48 @@ in an italic line beneath it._
 
 ## [Unreleased]
 
-_Belum ada perubahan sejak 1.2.2._
-_No changes yet since 1.2.2._
+_Belum ada perubahan sejak 1.3.0._
+_No changes yet since 1.3.0._
+
+---
+
+## [1.3.0] - 2026-12-30
+
+Rilis fitur SEO rich results dari audit 29 Desember 2026: homepage, halaman
+detail apartemen, dan blog kini mengeluarkan structured data yang lebih
+lengkap supaya Google dan mesin pencari AI lebih mudah memahami isi situs.
+_Minor release with SEO rich-results features from the 29 December 2026
+audit: the homepage, apartment detail pages, and blog now emit richer
+structured data so Google and AI search engines can understand the site
+better._
+
+### Added
+
+- **Schema FAQPage dan ItemList di homepage**: FAQ yang tampil di homepage
+  dan daftar apartemen pilihan kini ikut dikeluarkan sebagai structured data.
+  _**FAQPage and ItemList schema on the homepage**: the visible homepage FAQ
+  and featured apartments are now also emitted as structured data._
+- **Schema Product/AggregateOffer dan FAQPage di detail apartemen**, plus
+  `priceRange` dari tarif malam weekday/weekend dan `telephone` dari
+  pengaturan CMS (kosong berarti tidak ditampilkan, tidak ada nomor yang
+  ditulis langsung di kode).
+  _**Product/AggregateOffer and FAQPage schema on apartment details**, plus
+  `priceRange` from weekday/weekend night rates and `telephone` from CMS
+  settings (empty means omitted; no number is hardcoded)._
+- **Halaman author** di `/author/{slug}-{id}` dan `author.url` pada schema
+  BlogPosting, plus telephone/email/alamat Organization dari pengaturan CMS.
+  _**Author page** at `/author/{slug}-{id}` with `author.url` on BlogPosting
+  schema, plus Organization telephone/email/address from CMS settings._
+
+### Changed
+
+- Canonical homepage konsisten memakai trailing slash seperti sitemap,
+  `lastmod` untuk `/promosi` dan `/kontak`, ukuran `og:image` 1200x630,
+  dan fallback judul/deskripsi SEO detail memakai nama, kota, dan harga mulai.
+  _Homepage canonical now consistently uses a trailing slash like the
+  sitemap, `lastmod` for `/promosi` and `/kontak`, 1200x630 `og:image`
+  dimensions, and detail SEO title/description fallback using name, city,
+  and starting price._
 
 ---
 

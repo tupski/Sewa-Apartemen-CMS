@@ -87,7 +87,12 @@ class SeoService
      */
     public static function canonical(string $url): string
     {
-        return url($url);
+        $canonical = url($url);
+
+        // Homepage canonical keeps the trailing slash, matching sitemap loc.
+        return rtrim($canonical, '/') === rtrim(url('/'), '/')
+            ? rtrim($canonical, '/').'/'
+            : $canonical;
     }
 
     /**
@@ -183,6 +188,10 @@ class SeoService
         }
         if ($image) {
             $tags .= '<meta property="og:image" content="'.e($image).'">'."\n";
+            // Declared dimensions help social crawlers; 1200x630 is the
+            // recommended OG size (admins should upload site_og_image at it).
+            $tags .= '<meta property="og:image:width" content="1200">'."\n";
+            $tags .= '<meta property="og:image:height" content="630">'."\n";
             $tags .= '<meta property="og:image:alt" content="'.e($ogTitle).'">'."\n";
         }
         $tags .= '<meta property="og:url" content="'.e($data['url']).'">'."\n";
@@ -467,9 +476,21 @@ class SeoService
             ];
         }
 
+        // Built-in fallback so listings without a template/override still get
+        // a keyword title + price description instead of the bare name.
+        $lowest = $property->lowestPrice();
+        $city = trim((string) ($property->city ?? ''));
+        $fallbackTitle = 'Sewa apartemen '.trim((string) $property->name)
+            .($city !== '' ? ' murah di '.$city : ' murah');
+        $fallbackDescription = 'Sewa apartemen harian & transit '.trim((string) $property->name)
+            .($city !== '' ? ' di '.$city : '')
+            .($lowest !== null && $lowest > 0
+                ? '. Mulai dari Rp '.number_format($lowest, 0, ',', '.').' per malam.'
+                : '.');
+
         return static::fromSeoable($property, [
-            'title' => $templateTitle !== null ? static::replacePlaceholders($templateTitle, $placeholders) : null,
-            'description' => $templateDescription !== null ? static::replacePlaceholders($templateDescription, $placeholders) : null,
+            'title' => $templateTitle !== null ? static::replacePlaceholders($templateTitle, $placeholders) : $fallbackTitle,
+            'description' => $templateDescription !== null ? static::replacePlaceholders($templateDescription, $placeholders) : $fallbackDescription,
         ]);
     }
 
@@ -612,6 +633,13 @@ class SeoService
             // VacationRental data (photo, geo, max guests); see SchemaService.
             if ($vacationRental = SchemaService::vacationRental($model, $url)) {
                 $schemas[] = $vacationRental;
+            }
+            if ($product = SchemaService::product($model, $url)) {
+                $schemas[] = $product;
+            }
+            // Same auto-generated FAQs rendered visibly on the detail page.
+            if ($faq = SchemaService::faqPage($model->faqs())) {
+                $schemas[] = $faq;
             }
             $schemas[] = SchemaService::breadcrumbList([
                 'Home' => url('/'),

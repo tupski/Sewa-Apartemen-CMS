@@ -39,7 +39,179 @@ class SchemaService
             $schema['sameAs'] = $sameAs;
         }
 
+        $phone = self::telephone();
+        if ($phone !== null) {
+            $schema['telephone'] = $phone;
+            $schema['contactPoint'] = [
+                '@type' => 'ContactPoint',
+                'telephone' => $phone,
+                'contactType' => 'customer service',
+                'areaServed' => 'ID',
+                'availableLanguage' => ['id'],
+            ];
+        }
+        $email = trim((string) SettingsService::get('contact_email', ''));
+        if ($email !== '') {
+            $schema['email'] = $email;
+        }
+        $address = trim((string) SettingsService::get('contact_address', ''));
+        if ($address !== '') {
+            $schema['address'] = [
+                '@type' => 'PostalAddress',
+                'streetAddress' => $address,
+                'addressCountry' => 'ID',
+            ];
+        }
+
         return $schema;
+    }
+
+    /**
+     * Public telephone from CMS settings only (WhatsApp number preferred,
+     * then contact phone). Null when unset — never hardcoded per install.
+     */
+    public static function telephone(): ?string
+    {
+        foreach (['whatsapp_default', 'contact_phone'] as $key) {
+            $raw = trim((string) SettingsService::get($key, ''));
+            if ($raw === '') {
+                continue;
+            }
+            $digits = preg_replace('/[^0-9]/', '', $raw);
+            if (str_starts_with($digits, '0')) {
+                $digits = '62'.substr($digits, 1);
+            }
+            if (strlen($digits) >= 9) {
+                return '+'.$digits;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Weekday/weekend nightly price range across room types.
+     *
+     * @return array{low: float, high: float}|null
+     */
+    public static function nightPriceRange(Property $property): ?array
+    {
+        $rates = [];
+        foreach ($property->unit_types ?? [] as $type) {
+            foreach (['night_wd', 'night_we'] as $key) {
+                $v = $property->priceFor($type, $key);
+                if ($v !== null && $v > 0) {
+                    $rates[] = $v;
+                }
+            }
+        }
+        if ($rates === []) {
+            return null;
+        }
+
+        return ['low' => min($rates), 'high' => max($rates)];
+    }
+
+    public static function priceRangeLabel(Property $property): ?string
+    {
+        $range = self::nightPriceRange($property);
+        if ($range === null) {
+            return null;
+        }
+        $fmt = fn (float $v): string => 'Rp'.number_format($v, 0, ',', '.');
+
+        return $range['low'] === $range['high']
+            ? $fmt($range['low'])
+            : $fmt($range['low']).' - '.$fmt($range['high']);
+    }
+
+    /**
+     * FAQPage schema; callers must render the same Q&A visibly.
+     *
+     * @param  array<int, array{q: string, a: string}>  $faqs
+     */
+    public static function faqPage(array $faqs): ?array
+    {
+        $items = [];
+        foreach ($faqs as $faq) {
+            $q = trim(strip_tags((string) ($faq['q'] ?? '')));
+            $a = trim(strip_tags((string) ($faq['a'] ?? '')));
+            if ($q === '' || $a === '') {
+                continue;
+            }
+            $items[] = [
+                '@type' => 'Question',
+                'name' => $q,
+                'acceptedAnswer' => ['@type' => 'Answer', 'text' => $a],
+            ];
+        }
+        if ($items === []) {
+            return null;
+        }
+
+        return [
+            '@context' => 'https://schema.org',
+            '@type' => 'FAQPage',
+            'mainEntity' => $items,
+        ];
+    }
+
+    /**
+     * ItemList of featured properties for the homepage.
+     */
+    public static function propertyItemList(iterable $properties): ?array
+    {
+        $items = [];
+        $position = 1;
+        foreach ($properties as $property) {
+            $items[] = [
+                '@type' => 'ListItem',
+                'position' => $position++,
+                'name' => (string) $property->name,
+                'url' => route('properties.public.show', $property),
+            ];
+        }
+        if ($items === []) {
+            return null;
+        }
+
+        return [
+            '@context' => 'https://schema.org',
+            '@type' => 'ItemList',
+            'itemListElement' => $items,
+        ];
+    }
+
+    /**
+     * Product schema for a property detail page with an AggregateOffer
+     * spanning the weekday/weekend nightly rates.
+     */
+    public static function product(Property $property, ?string $url = null): ?array
+    {
+        $range = self::nightPriceRange($property);
+        $image = $property->featuredImage?->url ?: optional($property->photos->first())->media?->url;
+        if ($range === null || ! $image || ! $property->name) {
+            return null;
+        }
+        $url ??= route('properties.public.show', $property);
+
+        return [
+            '@context' => 'https://schema.org',
+            '@type' => 'Product',
+            '@id' => $url.'#product',
+            'name' => (string) $property->name,
+            'description' => Str::limit(strip_tags((string) ($property->description ?? '')), 300),
+            'image' => [$image],
+            'brand' => ['@id' => url('/').'#organization'],
+            'offers' => [
+                '@type' => 'AggregateOffer',
+                'url' => $url,
+                'priceCurrency' => 'IDR',
+                'lowPrice' => $range['low'],
+                'highPrice' => $range['high'],
+                'availability' => 'https://schema.org/InStock',
+            ],
+        ];
     }
 
     /**
@@ -159,6 +331,13 @@ class SchemaService
                 ])->values()->all();
         }
 
+        if ($label = self::priceRangeLabel($property)) {
+            $schema['priceRange'] = $label;
+        }
+        if ($phone = self::telephone()) {
+            $schema['telephone'] = $phone;
+        }
+
         return $schema;
     }
 
@@ -268,6 +447,13 @@ class SchemaService
             ];
         }
 
+        if ($label = self::priceRangeLabel($property)) {
+            $schema['priceRange'] = $label;
+        }
+        if ($phone = self::telephone()) {
+            $schema['telephone'] = $phone;
+        }
+
         return $schema;
     }
 
@@ -352,6 +538,9 @@ class SchemaService
             'datePublished' => $post->published_at?->toIso8601String(),
             'dateModified' => $post->updated_at?->toIso8601String(),
             'author' => $post->author?->name,
+            'authorUrl' => $post->author
+                ? route('author.show', Str::slug($post->author->name).'-'.$post->author->id)
+                : null,
         ]);
         $schema['url'] = $url;
         $schema['mainEntityOfPage'] = ['@type' => 'WebPage', '@id' => $url];
@@ -421,7 +610,7 @@ class SchemaService
     {
         $schema = [
             '@context' => 'https://schema.org',
-            '@type' => 'Article',
+            '@type' => 'BlogPosting',
             'headline' => (string) ($data['headline'] ?? ''),
             'description' => Str::limit(strip_tags((string) ($data['description'] ?? '')), 300),
         ];
@@ -433,6 +622,9 @@ class SchemaService
         }
         if (! empty($data['author'])) {
             $schema['author'] = ['@type' => 'Person', 'name' => $data['author']];
+            if (! empty($data['authorUrl'])) {
+                $schema['author']['url'] = $data['authorUrl'];
+            }
         }
 
         return $schema;
