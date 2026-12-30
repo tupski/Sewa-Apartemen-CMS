@@ -27,8 +27,37 @@ in an italic line beneath it._
 
 ## [Unreleased]
 
-_Belum ada perubahan sejak 1.3.0._
-_No changes yet since 1.3.0._
+_Belum ada perubahan sejak 1.3.1._
+_No changes yet since 1.3.1._
+
+---
+
+## [1.3.1] - 2026-12-30
+
+### Fixed
+
+- Harga awal di metadata properti kini mengikuti tarif dan durasi yang tampil hari ini. Deskripsi khusus tidak lagi mendapat tambahan harga. Gambar sosial khusus kembali diprioritaskan.
+  _Property metadata now matches today's displayed rate and rental duration. Custom descriptions no longer get an extra price, and social image overrides take precedence._
+- Halaman properti hanya menampilkan satu breadcrumb terstruktur. Markup produk retail dan klaim stok tanpa verifikasi dihapus. VacationRental memerlukan minimal delapan URL foto berbeda, koordinat dan kapasitas tamu.
+  _Property pages now emit one breadcrumb trail. Retail markup and unverified stock claims were removed. VacationRental requires at least eight distinct photo URLs, coordinates and guest capacity._
+- Sitemap dan `llms.txt` mengikuti perubahan status indeks, canonical dan jadwal terbit artikel. Halaman hasil filter tidak diindeks dan halaman lanjutan memakai canonical sendiri secara default.
+  _The sitemap and `llms.txt` respect indexing settings, canonical overrides and scheduled posts. Filtered results are marked noindex and paginated pages default to self-canonicals._
+- Pemeriksaan pembaruan admin mengenali path Windows dan mendeteksi pekerjaan aktif sebelum memeriksa binary untuk pekerjaan berikutnya.
+  _Admin update checks recognize Windows paths and detect active jobs before checking binaries for the next job._
+
+### Changed
+
+- Teks alternatif foto generik menyertakan nama properti. Artikel menautkan profil penulis dan topik yang pernah dibahas.
+  _Generic image alt text includes the property name. Articles link to author profiles with published topics._
+
+### Added
+
+- Editor bisa memakai `:price:duration` dalam template SEO properti. Periksa template lama yang menuliskan satuan tarif secara manual.
+  _Editors can use `:price:duration` in property SEO templates. Review older templates with hardcoded rate units._
+- GitHub Actions menjalankan build Vite, tes JavaScript dan PHPUnit pada pull request ke `main`.
+  _GitHub Actions runs the Vite build, JavaScript tests and PHPUnit on pull requests targeting `main`._
+
+[PR #16](https://github.com/tupski/Sewa-Apartemen-CMS/pull/16) · [Audit SEO dan checklist staging](https://github.com/tupski/Sewa-Apartemen-CMS/blob/v1.3.1/docs/SEO-AUDIT-1.3.0.md)
 
 ---
 
